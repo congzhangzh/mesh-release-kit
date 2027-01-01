@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mesh-node"
+dynamic = ["version"]
+description = "Your seat at one computer of a light, fast mesh: see who is connected and how, choose the paths, go back to an older setting"
+readme = "README.md"
+license = "GPL-2.0-or-later"
+license-files = ["COPYING"]
+requires-python = ">=3.9"
+dependencies = []
+
+[project.urls]
+Source = "https://github.com/congzhangzh/mesh-release-kit"
+
+[project.scripts]
+mesh-node-cli = "mesh_node.cli:main"
+
+[project.gui-scripts]
+mesh-node = "mesh_node.window:main"
+
+[tool.hatch.version]
+path = "src/mesh_node/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mesh_node"]

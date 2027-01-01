@@ -1,0 +1,12 @@
+# the small family most tests start from: a center with an address, one that dials out, one without UDP
+net = lab
+first = lab1
+ipv4 = 10.213.0.0/16
+ipv6 = fd00:db8:1::/64
+port = 655
+cipher = aes-256-gcm
+
+# name  id  ssh  address  udp
+lab1  1  tfam-lab-1  10.214.99.2  on
+lab2  2  tfam-lab-2  -  auto
+lab3  3  tfam-lab-3  -  off

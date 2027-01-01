@@ -1,0 +1,84 @@
+{
+ "families": {
+  "pinned": {
+   "lab1": {
+    "_unit": "91d5abe1ff5c0240fa2fb91c2983fb9f51e7d41cdd9349ab052103bb42314e88",
+    "hosts/lab1": "5cb5adba1621b8c03cb0d2bf8c99f2338938bcf51f900b243c6be3524c19be4f",
+    "hosts/lab2": "191d8655121f2f5ffa000dfa3875554dda5cc6e6c677d259f4a606f8cd61c0e8",
+    "hosts/lab3": "8f4196a7260276538b791384350b7bc045b7680f31df44d418704ac6b0e0b812",
+    "hosts/lab4": "88eba1ab1ffa3628246ce7c5fb7128dd712ee2f1bdbe522f5a9da1f2e0496dc6",
+    "hosts/lab5": "5235b1897594aebd818ebc608f84ba0f2cc337fe542375e8b7407657c19728ec",
+    "hosts/lab6": "b7c3f167bbb80642cff3457ea0ffc713cd723c0f1cebb7a3657d6db9ea5cc8d4",
+    "tinc-down": "b50c13d43f9b34e4d868468d919b539d30a9d37cf54ce81e9a389da195605b33",
+    "tinc-up": "6837fc777e37d85d46bede4aac899baac66d11f949cc78f4408599699a9706c4",
+    "tinc.conf": "88920b0bfdf22d64d283d8c464467fd31eb6b61298da9759937702334b6af58d"
+   },
+   "lab2": {
+    "_unit": "b68e9568cd1b309662ccd9a444033ae99ee805a126294f2e637d9293aae3c120",
+    "hosts/lab1": "76308e811ce3cf633e3588309a60fcce54d277a4c66f2fe26a172fe97ce0d4c6",
+    "hosts/lab2": "191d8655121f2f5ffa000dfa3875554dda5cc6e6c677d259f4a606f8cd61c0e8",
+    "hosts/lab3": "8f4196a7260276538b791384350b7bc045b7680f31df44d418704ac6b0e0b812",
+    "hosts/lab4": "314f5cd36f0bf731c12d8ddaf2dc13cdc10eb1cddf05b426fdaaf18a8827cf65",
+    "hosts/lab5": "03ce2c3f656ac5c615dd108b1aa1908b8e411d5229753bd3410c3e885879d4af",
+    "hosts/lab6": "b7c3f167bbb80642cff3457ea0ffc713cd723c0f1cebb7a3657d6db9ea5cc8d4",
+    "tinc-down": "a814b81416dfe75296a1efb11dce749048f9cc319b6f745fc9fb09448026910f",
+    "tinc-up": "17ce0ae277191bdcef417fd9a615720cdd0c58f34f21e270c2769dfbd40cf519",
+    "tinc.conf": "2c2e2637753b6b4ec9cb8febbbc36e5fb4c9ddb3bdf0aab69e887ac5dd56258a"
+   },
+   "lab3": {
+    "_unit": "91d5abe1ff5c0240fa2fb91c2983fb9f51e7d41cdd9349ab052103bb42314e88",
+    "hosts/lab1": "5cb5adba1621b8c03cb0d2bf8c99f2338938bcf51f900b243c6be3524c19be4f",
+    "hosts/lab2": "191d8655121f2f5ffa000dfa3875554dda5cc6e6c677d259f4a606f8cd61c0e8",
+    "hosts/lab3": "8f4196a7260276538b791384350b7bc045b7680f31df44d418704ac6b0e0b812",
+    "hosts/lab4": "c6aafdaaab370f00ad85807839525a2171eebd7a7eee41e72a20499d13f2e1eb",
+    "hosts/lab5": "03ce2c3f656ac5c615dd108b1aa1908b8e411d5229753bd3410c3e885879d4af",
+    "hosts/lab6": "b7c3f167bbb80642cff3457ea0ffc713cd723c0f1cebb7a3657d6db9ea5cc8d4",
+    "tinc-down": "b50c13d43f9b34e4d868468d919b539d30a9d37cf54ce81e9a389da195605b33",
+    "tinc-up": "ab135ac29168858f230a25c390e0dbafe86ae0475e2334ede7f2199843cac265",
+    "tinc.conf": "9c510145505b7be2e397c36d7a8b0c2ca16eebcb0831738cf2b541c73cddd28c"
+   },
+   "lab4": {
+    "hosts/lab1": "4eac1aaec574e6ca241a30deee794561ee6c62e2aa6461c5c32f1d0bc90d78cb",
+    "hosts/lab2": "cd40d5d1d3d51a83ebea7c8bac987967a115943a66378632e2c6ec80a0a41012",
+    "hosts/lab3": "8f4196a7260276538b791384350b7bc045b7680f31df44d418704ac6b0e0b812",
+    "hosts/lab4": "c6aafdaaab370f00ad85807839525a2171eebd7a7eee41e72a20499d13f2e1eb",
+    "hosts/lab5": "03ce2c3f656ac5c615dd108b1aa1908b8e411d5229753bd3410c3e885879d4af",
+    "hosts/lab6": "b7c3f167bbb80642cff3457ea0ffc713cd723c0f1cebb7a3657d6db9ea5cc8d4",
+    "tinc-down.bat": "7d4992970d8832f4b8d82509c86a14b86583be5100f85a5a523f771b52f8fa32",
+    "tinc-up.bat": "8fa8bca6d20d95dd4ebc4a9ef1f4df9584989929cf4253960a906f4f41b881eb",
+    "tinc.conf": "20855a3cde853aef8fdc71acbc304fe391d1428b135ef4e1b68a03dc22a33420"
+   },
+   "lab5": {
+    "_unit": "91d5abe1ff5c0240fa2fb91c2983fb9f51e7d41cdd9349ab052103bb42314e88",
+    "hosts/lab1": "ea4708bf69081703b3de43250447524cec7a6a4a0f0c64bae6b8e5ddc9ae4222",
+    "hosts/lab2": "191d8655121f2f5ffa000dfa3875554dda5cc6e6c677d259f4a606f8cd61c0e8",
+    "hosts/lab3": "8f4196a7260276538b791384350b7bc045b7680f31df44d418704ac6b0e0b812",
+    "hosts/lab4": "6d7e04560a80da288d3b42d043fd183c81de6602e5c22987b07728ee6ca3b76b",
+    "hosts/lab5": "03ce2c3f656ac5c615dd108b1aa1908b8e411d5229753bd3410c3e885879d4af",
+    "hosts/lab6": "b7c3f167bbb80642cff3457ea0ffc713cd723c0f1cebb7a3657d6db9ea5cc8d4",
+    "tinc-down": "b50c13d43f9b34e4d868468d919b539d30a9d37cf54ce81e9a389da195605b33",
+    "tinc-up": "190a122c634de7a5d49c3278b63edd4a33986c2b38fc1fe758194513020411d5",
+    "tinc.conf": "d7cde0be3d308a4e6073b0029fbf51e7a7725701b5a64f7b1e9b864bdc34cd6e"
+   },
+   "lab6": {
+    "_unit": "91d5abe1ff5c0240fa2fb91c2983fb9f51e7d41cdd9349ab052103bb42314e88",
+    "hosts/lab1": "5cb5adba1621b8c03cb0d2bf8c99f2338938bcf51f900b243c6be3524c19be4f",
+    "hosts/lab2": "191d8655121f2f5ffa000dfa3875554dda5cc6e6c677d259f4a606f8cd61c0e8",
+    "hosts/lab3": "8f4196a7260276538b791384350b7bc045b7680f31df44d418704ac6b0e0b812",
+    "hosts/lab4": "c6aafdaaab370f00ad85807839525a2171eebd7a7eee41e72a20499d13f2e1eb",
+    "hosts/lab5": "03ce2c3f656ac5c615dd108b1aa1908b8e411d5229753bd3410c3e885879d4af",
+    "hosts/lab6": "b7c3f167bbb80642cff3457ea0ffc713cd723c0f1cebb7a3657d6db9ea5cc8d4",
+    "tinc-down": "b50c13d43f9b34e4d868468d919b539d30a9d37cf54ce81e9a389da195605b33",
+    "tinc-up": "a15ec8f4719873d7eb02a99aade28ba95237443ae23b18a202ee9b177a439301",
+    "tinc.conf": "2c114aa9bbbaf660b030c6673910d4d253c95a9341b013c588c63d182bce0269"
+   }
+  }
+ },
+ "made_from": "sha256 of every file that an earlier, separate version rendered for the same families",
+ "oses": {
+  "lab1": "Linux",
+  "lab2": "Darwin",
+  "lab4": "Windows"
+ },
+ "pinned_text": "\nnet = lab\nfirst = lab1\nipv4 = 10.213.0.0/16\nipv6 = fd00:db8:1::/64\nlab1 1 h1 10.214.99.2 on\nlab2 2 h2 - auto\nlab3 3 h3 - off\nlab4 4 h4 10.214.99.5 auto\nlab5 5 h5 10.214.99.6:7000 auto\nlab6 6 h6 - off\nudp_pin lab2 lab4 10.214.98.3:655\nudp_pin * lab4 198.51.100.7\nudp_pin lab4 lab2 gw.example.net\nudp_pin lab1 lab5 [fd00::7]:700\nudp_pin * lab1 198.51.100.9:6655\n"
+}

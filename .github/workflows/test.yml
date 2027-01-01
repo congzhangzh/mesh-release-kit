@@ -1,0 +1,103 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  programs:
+    name: The programs' own tests, Python ${{ matrix.python }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.14"]
+    env:
+      UNITTEST: xvfb-run -a python -X utf8 -X warn_default_encoding -W error::EncodingWarning -m unittest discover
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: sudo apt-get update -q && sudo apt-get install -y -q xvfb
+      - name: mesh-node
+        working-directory: mesh-node
+        run: $UNITTEST -s tests
+      - name: mesh-controller, what looks
+        if: success() || failure()
+        working-directory: mesh-controller
+        run: $UNITTEST -s tests
+      - name: mesh-controller, what deploys
+        if: success() || failure()
+        working-directory: mesh-controller
+        run: $UNITTEST -s family/tests
+
+  simulation:
+    name: The simulation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./simulate.sh
+
+  packages:
+    name: The packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Build mesh-node and mesh-controller, fetch the mesh-tinc of versions.txt
+        run: |
+          python -m pip install -q build
+          python -m build --wheel -o wheels mesh-node
+          python -m build --wheel -o wheels mesh-controller
+          version=$(awk '$1 == "mesh-tinc" { print substr($3, 2) }' versions.txt)
+          python -m pip download -q --no-deps -d wheels "mesh-tinc==$version"
+          ls -l wheels
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wheels
+          path: wheels/
+          if-no-files-found: error
+
+  systems:
+    name: ${{ matrix.system }}${{ matrix.changes && ' (changes every day, only reports)' || '' }}
+    needs: packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    continue-on-error: ${{ matrix.changes || false }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {system: Debian 12, image: "docker.io/library/debian:12"}
+          - {system: Debian stable, image: "docker.io/library/debian:stable"}
+          - {system: Ubuntu 24.04, image: "docker.io/library/ubuntu:24.04"}
+          - {system: Ubuntu 26.04, image: "docker.io/library/ubuntu:26.04"}
+          - {system: Fedora 44, image: "registry.fedoraproject.org/fedora:44"}
+          - {system: Fedora 45, image: "registry.fedoraproject.org/fedora:45"}
+          - {system: openSUSE Leap 16.1, image: "docker.io/opensuse/leap:16.1"}
+          - {system: AlmaLinux 10, image: "docker.io/library/almalinux:10"}
+          - {system: CentOS Stream 10, image: "quay.io/centos/centos:stream10"}
+          - {system: Debian testing, image: "docker.io/library/debian:testing", changes: true}
+          - {system: Ubuntu 26.10, image: "docker.io/library/ubuntu:26.10", changes: true}
+          - {system: Fedora Rawhide, image: "registry.fedoraproject.org/fedora:rawhide", changes: true}
+          - {system: openSUSE Tumbleweed, image: "docker.io/opensuse/tumbleweed:latest", changes: true}
+          - {system: Arch Linux, image: "docker.io/library/archlinux:latest", changes: true}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: wheels
+          path: wheels
+      - run: test/system.sh "${{ matrix.image }}" wheels

@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mesh-controller"
+dynamic = ["version"]
+description = "The control desk of a light, fast mesh of your own computers: one file describes them all; see what would change, apply it, watch every link"
+readme = "README.md"
+license = "GPL-2.0-or-later"
+license-files = ["COPYING"]
+requires-python = ">=3.9"
+dependencies = []
+
+[project.urls]
+Source = "https://github.com/congzhangzh/mesh-release-kit"
+
+[project.scripts]
+mesh-controller = "mesh_controller:main"
+
+[tool.hatch.version]
+path = "mesh_controller/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["mesh_controller", "family/tfam.py", "family/remote", "diag", "console"]
+
+[tool.hatch.build.targets.wheel.sources]
+"mesh_controller" = "mesh_controller"
+"family" = "mesh_controller/family"
+"diag" = "mesh_controller/diag"
+"console" = "mesh_controller/console"

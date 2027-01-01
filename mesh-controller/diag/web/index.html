@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tinc mesh · live</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #1c2330; --muted: #6b7486; --line: #d9dee7;
+    --udp: #23985a; --tcp: #2f6fd6; --fwd: #8a55c9; --pending: #c9a21c;
+    --bad: #d23f3f; --none: #a9b0bd; --node: #ffffff; --node-ink: #1c2330;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #12151b; --panel: #1a1e26; --ink: #e5e9f0; --muted: #8d96a8; --line: #2c3340;
+            --node: #222833; --node-ink: #e5e9f0; --none: #5b6372; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0; font-weight: 650; }
+  .live { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--none); }
+  .dot.on { background: var(--udp); box-shadow: 0 0 0 0 var(--udp); animation: pulse 1.2s ease-out 1; }
+  .dot.stale { background: var(--bad); }
+  @keyframes pulse { from { box-shadow: 0 0 0 0 rgba(35,152,90,.6); } to { box-shadow: 0 0 0 8px rgba(35,152,90,0); } }
+  .views { display: flex; gap: 4px; flex-wrap: wrap; }
+  .views button { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 6px; padding: 4px 10px; cursor: pointer; font: inherit; }
+  .views button.sel { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+  .views .lbl { color: var(--muted); align-self: center; margin-right: 4px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 420px; height: calc(100vh - 50px); }
+  #graph { width: 100%; height: 100%; display: block; }
+  aside { border-left: 1px solid var(--line); background: var(--panel); overflow: auto; padding: 12px 14px; }
+  aside h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 16px 0 6px; }
+  aside h2:first-child { margin-top: 0; }
+  .legend { display: grid; grid-template-columns: 34px 1fr; gap: 3px 8px; align-items: center; }
+  .legend svg { width: 34px; height: 10px; }
+  table.matrix { border-collapse: collapse; width: 100%; font-size: 12px; }
+  .matrix th, .matrix td { border: 1px solid var(--line); padding: 3px 5px; text-align: center; white-space: nowrap; }
+  .matrix th { color: var(--muted); font-weight: 600; }
+  .matrix th.row { text-align: left; }
+  .k-direct-udp { color: var(--udp); font-weight: 600; }
+  .k-direct-tcp { color: var(--tcp); font-weight: 600; }
+  .k-forwarded, .k-udp-relayed { color: var(--fwd); font-weight: 600; }
+  .k-direct-pending { color: var(--pending); font-weight: 600; }
+  .k-unreachable { color: var(--bad); font-weight: 700; }
+  .k-self, .k-unknown { color: var(--muted); }
+  .matrix td.slow { background: color-mix(in srgb, var(--pending) 18%, transparent); }
+  .matrix .rtt { font-weight: 400; color: var(--muted); }
+  .finding { border-left: 3px solid var(--none); padding: 4px 8px; margin: 4px 0; background: var(--bg); border-radius: 0 4px 4px 0; }
+  .finding.error { border-color: var(--bad); }
+  .finding.warn { border-color: var(--pending); }
+  .finding .id { color: var(--muted); font-size: 11px; font-family: ui-monospace, monospace; }
+  .finding pre { margin: 3px 0 0; font-size: 11px; color: var(--muted); white-space: pre-wrap; }
+  .ok { color: var(--udp); }
+  dl.kv { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 0; }
+  dl.kv dt { color: var(--muted); }
+  dl.kv dd { margin: 0; font-family: ui-monospace, monospace; font-size: 12px; word-break: break-all; }
+  .hint { color: var(--muted); font-size: 12px; }
+  #history { max-height: 260px; overflow-y: auto; font: 11px/1.45 ui-monospace, monospace; }
+  #history .ev { padding: 1px 0; border-bottom: 1px solid var(--bg); }
+  #history .t { color: var(--muted); margin-right: 6px; }
+  #history .bad { color: var(--bad); } #history .warn { color: var(--pending); }
+  #history .good { color: var(--udp); } #history .info { color: var(--muted); }
+  svg text { fill: var(--node-ink); font-size: 12px; }
+  svg .sub { fill: var(--muted); font-size: 11px; font-family: ui-monospace, monospace; }
+  svg .edge-label { fill: var(--muted); font-size: 10px; }
+  svg .node rect { fill: var(--node); stroke: var(--line); stroke-width: 1.5; }
+  svg .node.first rect { stroke-width: 3; }
+  svg .node.bad rect { stroke: var(--bad); stroke-width: 2.5; }
+  svg .node.noview rect { stroke-dasharray: 4 3; }
+  svg .node.observer rect { stroke: var(--ink); stroke-width: 2.5; }
+  svg .node { cursor: grab; }
+  aside hr { border: 0; border-top: 1px solid var(--none); margin: 14px 0 6px; }
+  aside h3 { font-size: 12px; margin: 10px 0 4px; opacity: .8; }
+  .counts { margin: 4px 0 8px; line-height: 1.6; }
+  #l2 { overflow-x: auto; }
+  #l2 table { font-size: 11px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>tinc mesh <span id="net"></span></h1>
+  <span class="live"><span class="dot" id="dot"></span><span id="when">connecting…</span></span>
+  <div class="views" id="views"><span class="lbl">view:</span></div>
+</header>
+<main>
+  <svg id="graph"></svg>
+  <aside>
+    <h2>Legend</h2>
+    <div class="legend" id="legend"></div>
+    <h2>Findings</h2>
+    <div id="findings"></div>
+    <hr>
+    <h2>L3 · VPN layer (addresses inside the tunnel)</h2>
+    <div id="l3"></div>
+    <hr>
+    <h2>L2 · underlay (how packets really travel)</h2>
+    <div id="counts"></div>
+    <div id="l2"></div>
+    <h3>Who reaches whom (observer → target)</h3>
+    <div id="matrix"></div>
+    <hr>
+    <h2>Details</h2>
+    <div id="details" class="hint">Click a node.</div>
+    <h2>History (changes, newest first)</h2>
+    <div id="history" class="hint">No history yet.</div>
+  </aside>
+</main>
+<script>
+"use strict";
+const KIND = {
+  "direct-udp":     { color: "var(--udp)",     dash: "",      label: "direct UDP",              short: "UDP" },
+  "direct-tcp":     { color: "var(--tcp)",     dash: "7 4",   label: "direct TCP (no UDP)",     short: "TCP" },
+  "direct-pending": { color: "var(--pending)", dash: "2 3",   label: "direct, UDP not confirmed", short: "udp?" },
+  "forwarded":      { color: "var(--fwd)",     dash: "2 4",   label: "forwarded through a node", short: "fwd" },
+  "udp-relayed":    { color: "var(--fwd)",     dash: "8 3 2 3", label: "UDP relayed through a node", short: "relay" },
+  "unreachable":    { color: "var(--bad)",     dash: "3 3",   label: "unreachable",             short: "—" },
+  "unknown":        { color: "var(--none)",    dash: "3 5",   label: "no view from this side",  short: "?" },
+  "self":           { color: "var(--none)",    dash: "",      label: "",                        short: "·" },
+};
+const kindOf = info => (info ? info.kind : "unknown");
+const $ = id => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, parent) => {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+};
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+let state = null, view = "cloud", selected = null, lastUpdate = 0, interval = 2;
+const pos = new Map();          // name -> {x, y, vx, vy, pinned}
+let layoutKey = "";
+
+// ---- legend
+(function legend() {
+  const box = $("legend");
+  for (const k of ["direct-udp", "direct-tcp", "direct-pending", "forwarded", "udp-relayed", "unreachable", "unknown"]) {
+    const s = el("svg", {});
+    el("line", { x1: 1, y1: 5, x2: 33, y2: 5, stroke: KIND[k].color, "stroke-width": 3, "stroke-dasharray": KIND[k].dash }, s);
+    box.appendChild(s);
+    const t = document.createElement("span"); t.textContent = KIND[k].label; box.appendChild(t);
+  }
+  const t = document.createElement("span"); t.className = "hint"; t.style.gridColumn = "1 / 3";
+  t.textContent = "Cloud view: each link is split in half; each half is coloured by how that end reaches the other end.";
+  box.appendChild(t);
+})();
+
+// ---- layout: small force simulation, positions kept between updates
+function layout(nodes, links, first) {
+  const svg = $("graph"), W = svg.clientWidth || 800, H = svg.clientHeight || 600;
+  const names = nodes.map(n => n.name);
+  const key = names.join(",") + "|" + links.map(l => l.a + "-" + l.b).join(",") + "|" + W + "x" + H;
+  names.forEach((n, i) => {
+    if (!pos.has(n)) {
+      const a = (2 * Math.PI * i) / Math.max(names.length, 1);
+      pos.set(n, { x: W / 2 + Math.cos(a) * W * 0.3, y: H / 2 + Math.sin(a) * H * 0.3, vx: 0, vy: 0 });
+    }
+  });
+  for (const n of [...pos.keys()]) if (!names.includes(n)) pos.delete(n);
+  if (first && pos.has(first) && !pos.get(first).dragged) Object.assign(pos.get(first), { x: W / 2, y: H / 2, pinned: true });
+  if (key === layoutKey) return;
+  layoutKey = key;
+  const ideal = Math.max(260, Math.min(W, H) / (0.6 + Math.sqrt(names.length)) * 1.3);
+  for (let it = 0; it < 300; it++) {
+    for (const a of names) for (const b of names) {
+      if (a >= b) continue;
+      const p = pos.get(a), q = pos.get(b);
+      let dx = p.x - q.x, dy = p.y - q.y, d = Math.hypot(dx, dy) || 1;
+      const f = (ideal * ideal) / d / d * 0.6;
+      p.vx += dx / d * f; p.vy += dy / d * f; q.vx -= dx / d * f; q.vy -= dy / d * f;
+    }
+    for (const l of links) {
+      const p = pos.get(l.a), q = pos.get(l.b); if (!p || !q) continue;
+      let dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1;
+      const f = (d - ideal) / d * 0.05;
+      p.vx += dx * f; p.vy += dy * f; q.vx -= dx * f; q.vy -= dy * f;
+    }
+    for (const n of names) {
+      const p = pos.get(n);
+      if (p.pinned || p.dragged) { p.vx = p.vy = 0; continue; }
+      p.x = Math.min(W - 110, Math.max(110, p.x + Math.max(-20, Math.min(20, p.vx))));
+      p.y = Math.min(H - 50, Math.max(50, p.y + Math.max(-20, Math.min(20, p.vy))));
+      p.vx *= 0.5; p.vy *= 0.5;
+    }
+  }
+}
+
+// ---- drawing
+function line(g, a, b, kind, opts = {}) {
+  const k = KIND[kind] || KIND.unknown;
+  return el("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: k.color, "stroke-width": opts.w || 3,
+                      "stroke-dasharray": k.dash, "stroke-linecap": "round", "marker-end": opts.arrow ? `url(#arrow-${kind})` : "" }, g);
+}
+const BOX_W = 200;
+function label(g, a, b, text) {
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+  const t = el("text", { x: mx + (-dy / d) * 14, y: my + (dx / d) * 14 + 4, class: "edge-label", "text-anchor": "middle" }, g);
+  t.textContent = text;
+}
+const nodeLines = n => [...n.subnets, ...n.addresses];
+const boxH = n => 24 + nodeLines(n).length * 14;
+// point where the segment a->b enters b's box (plus a small gap), so arrowheads stay visible
+function clip(a, b, name) {
+  const n = state.mesh.nodes[name], hw = BOX_W / 2 + 4, hh = (n ? boxH(n) : 40) / 2 + 4;
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const t = Math.min(dx ? hw / Math.abs(dx) : Infinity, dy ? hh / Math.abs(dy) : Infinity);
+  return { x: b.x - dx * Math.min(t, 1), y: b.y - dy * Math.min(t, 1) };
+}
+
+function draw() {
+  if (!state || !state.mesh) return;
+  const svg = $("graph"); svg.innerHTML = "";
+  const defs = el("defs", {}, svg);
+  for (const k of Object.keys(KIND)) {
+    const m = el("marker", { id: `arrow-${k}`, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 z", fill: KIND[k].color }, m);
+  }
+  const mesh = state.mesh, M = mesh.matrix;
+  const nodes = Object.values(mesh.nodes).sort((a, b) => a.name.localeCompare(b.name));
+  layout(nodes, mesh.links, state.first);
+  const gl = el("g", {}, svg), gn = el("g", {}, svg);
+
+  if (view === "cloud") {
+    for (const l of mesh.links) {
+      const a = pos.get(l.a), b = pos.get(l.b); if (!a || !b) continue;
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      const ab = M[l.a] && M[l.a][l.b], ba = M[l.b] && M[l.b][l.a];
+      line(gl, a, mid, kindOf(ab), { w: 4 });
+      line(gl, mid, b, kindOf(ba), { w: 4 });
+      const rtt = [ab, ba].map(x => x && x.rtt_ms != null ? x.rtt_ms.toFixed(1) : null).filter(Boolean);
+      if (rtt.length) label(gl, clip(b, a, l.a), clip(a, b, l.b), rtt.join(" / ") + " ms");
+    }
+  } else {
+    const me = view, row = M[me] || {};
+    for (const l of mesh.links) {             // the underlying mesh, faint
+      const a = pos.get(l.a), b = pos.get(l.b); if (!a || !b) continue;
+      el("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: "var(--line)", "stroke-width": 1.5 }, gl);
+    }
+    const o = pos.get(me);
+    for (const [target, info] of Object.entries(row)) {
+      if (target === me || !pos.has(target) || !o) continue;
+      const t = pos.get(target), kind = kindOf(info);
+      if ((kind === "forwarded" || kind === "udp-relayed") && pos.has(info.through)) {
+        const via = pos.get(info.through);
+        // the first hop (observer -> relay) is drawn by the observer's own link to the relay
+        if (!(row[info.through] && kindOf(row[info.through]).startsWith("direct")))
+          line(gl, clip(via, o, me), clip(o, via, info.through), kind);
+        const a2 = clip(t, via, info.through), b2 = clip(via, t, target);
+        line(gl, a2, b2, kind, { arrow: true });
+        label(gl, a2, b2, `${KIND[kind].short} via ${info.through}`);
+      } else {
+        const a1 = clip(t, o, me), b1 = clip(o, t, target);
+        line(gl, a1, b1, kind, { arrow: true });
+        label(gl, a1, b1, KIND[kind].short + (info.rtt_ms != null ? ` ${info.rtt_ms.toFixed(1)} ms` : ""));
+      }
+    }
+  }
+
+  const badNodes = new Set();
+  for (const [obs, row] of Object.entries(M)) for (const [t, info] of Object.entries(row)) if (info.kind === "unreachable") badNodes.add(t);
+  for (const [lbl, h] of Object.entries(state.hosts)) if (!h.ok && mesh.nodes[lbl]) badNodes.add(lbl);
+
+  for (const n of nodes) {
+    const p = pos.get(n.name);
+    const lines = nodeLines(n), h = boxH(n), w = BOX_W;
+    const cls = ["node", n.first ? "first" : "", badNodes.has(n.name) ? "bad" : "", n.access ? "" : "noview",
+                 view === n.name ? "observer" : ""].join(" ");
+    const g = el("g", { class: cls, transform: `translate(${p.x - w / 2},${p.y - h / 2})` }, gn);
+    el("rect", { width: w, height: h, rx: 8 }, g);
+    const title = el("text", { x: 10, y: 17, "font-weight": 650 }, g);
+    title.textContent = (n.first ? "★ " : "") + n.name + (n.access ? "" : "  (no ssh view)");
+    lines.forEach((s, i) => { el("text", { x: 10, y: 33 + i * 14, class: "sub" }, g).textContent = s; });
+    g.addEventListener("click", () => { selected = n.name; details(); });
+    drag(g, n.name);
+  }
+}
+
+function drag(g, name) {
+  let start = null;
+  g.addEventListener("pointerdown", ev => { start = { x: ev.clientX, y: ev.clientY }; g.setPointerCapture(ev.pointerId); });
+  g.addEventListener("pointermove", ev => {
+    if (!start) return;
+    const p = pos.get(name); p.x += ev.clientX - start.x; p.y += ev.clientY - start.y; p.dragged = true;
+    start = { x: ev.clientX, y: ev.clientY }; draw();
+  });
+  g.addEventListener("pointerup", () => { start = null; });
+}
+
+// ---- side panel
+function views() {
+  const box = $("views");
+  box.querySelectorAll("button").forEach(b => b.remove());
+  const add = (id, text) => {
+    const b = document.createElement("button"); b.textContent = text; if (id === view) b.className = "sel";
+    b.onclick = () => { view = id; render(); }; box.appendChild(b);
+  };
+  add("cloud", "Cloud (all nodes)");
+  for (const obs of Object.keys(state.mesh.matrix).sort()) add(obs, obs);
+}
+
+// P1 (schema 3): a cell shows the data path and its rtt; old states (no `data`) keep the link kind
+// schema 4: a pair with a family `fast_rtt_ms <a> <b> <ms>` line is judged against its own budget (either order)
+const fastMs = (a, b) => {
+  const p = (state.fast_rtt_pairs || []).find(x => (x.a === a && x.b === b) || (x.a === b && x.b === a));
+  return p ? p.ms : (state.fast_rtt_ms || 10);
+};
+const isSlow = (info, a, b) => info && info.rtt_ms != null && info.rtt_ms > fastMs(a, b);
+function dataClass(info) {
+  if (!info || !info.data) return kindOf(info);
+  const d = info.data;
+  if (d.startsWith("UDP")) return d.includes(" via ") ? "udp-relayed" : "direct-udp";
+  if (d === "TCP") return "direct-tcp";
+  return d.startsWith("TCP") ? "forwarded" : "direct-pending";
+}
+function rttText(info) {
+  return info && info.rtt_ms != null ? `${info.rtt_ms.toFixed(1)}${info.rtt_src === "ping" ? "p" : ""}` : "";
+}
+
+function matrix() {
+  const M = state.mesh.matrix, names = Object.keys(state.mesh.nodes).sort();
+  let h = '<table class="matrix"><tr><th class="row">↓ sees →</th>' + names.map(n => `<th>${esc(n)}</th>`).join("") + "</tr>";
+  for (const obs of Object.keys(M).sort()) {
+    h += `<tr><th class="row">${esc(obs)}</th>`;
+    for (const n of names) {
+      const info = M[obs][n], k = kindOf(info);
+      const tip = info ? [info.kind, info.data && `data ${info.data}`, info.meta && `meta ${info.meta}`,
+                          info.intent && `intent ${info.intent}${info.only ? " (" + info.only + ")" : ""}`,
+                          info.through && `through ${info.through}`,
+                          info.rtt_ms != null && `rtt ${info.rtt_ms} ms (${info.rtt_src}${info.rtt_src === "ping" ? `, loss ${info.ping_loss} %, ${info.rtt_age_s} s old` : ""})`,
+                          info.pmtu && `pmtu ${info.pmtu}`].filter(Boolean).join(", ") : "no data";
+      const text = info && info.data
+        ? esc(info.data) + (info.pin && !info.pin_up ? " pin✗" : "") + (rttText(info) ? ` <span class="rtt">${rttText(info)}</span>` : "")
+        : KIND[k].short + (info && info.through ? "→" + esc(info.through) : "");
+      h += `<td class="k-${dataClass(info)}${isSlow(info, obs, n) ? " slow" : ""}" title="${esc(tip)}">${text}</td>`;
+    }
+    h += "</tr>";
+  }
+  for (const [lbl, host] of Object.entries(state.hosts)) if (!host.ok) h += `<tr><th class="row">${esc(lbl)}</th><td colspan="${names.length}" class="k-unreachable">${esc(host.error)}</td></tr>`;
+  const p = state.pinged || {}, sent = Object.keys(p).sort().filter(o => p[o].to.length).map(o => `${o} → ${p[o].to.join(", ")}`);
+  const pairs = (state.fast_rtt_pairs || []).map(x => `${esc(x.a)}↔${esc(x.b)} ${x.ms}`).join(", ");
+  h += `<tr><td colspan="${names.length + 1}" class="rtt" style="text-align:left">data path + rtt ms (p = VPN ping;` +
+       ` shaded = above fast_rtt_ms ${state.fast_rtt_ms || 10}${pairs ? "; pairs: " + pairs : ""})` +
+       (Object.keys(p).length ? ` · ping sent: ${esc(sent.join("; ") || "none needed")}` : "") + "</td></tr>";
+  $("matrix").innerHTML = h + "</table>";
+}
+
+function findings() {
+  const f = state.findings || [];
+  $("findings").innerHTML = f.length ? f.map(x =>
+    `<div class="finding ${x.severity}"><span class="id">${x.severity} · ${esc(x.id)}</span><div>${esc(x.message)}</div>` +
+    (x.evidence && x.evidence.length ? `<pre>${esc(x.evidence.join("\n"))}</pre>` : "") + "</div>").join("")
+    : '<div class="ok">✓ no findings</div>';
+}
+
+function details() {
+  if (!selected || !state.mesh.nodes[selected]) { $("details").innerHTML = '<span class="hint">Click a node.</span>'; return; }
+  const n = state.mesh.nodes[selected];
+  const obs = view !== "cloud" ? view : (n.access ? selected : Object.keys(state.mesh.matrix)[0]);
+  const v = state.views[Object.keys(state.views).find(l => state.views[l].self === obs)] || {};
+  const nd = (v.nodes || {})[selected] || {};
+  const host = n.access ? state.hosts[n.access] : null;
+  const rows = [
+    ["node", n.name + (n.first ? "  (first node)" : "")],
+    ["VPN", n.subnets.join("  ")],
+    ["address", n.addresses.join("  ")],
+    ["udp", n.udp === undefined ? "-" : n.udp ? "on" : "off"],
+    ["machine", host ? `${host.hostname || "?"}  ${host.ok ? "" : "✗ " + host.error}` : "no ssh view"],
+    ["tinc", host ? host.tinc : "-"],
+    [`seen from ${obs}`, nd.flags ? nd.flags.join(" ") : "-"],
+    ["nexthop / via", nd.nexthop ? `${nd.nexthop} / ${nd.via}` : "-"],
+    ["options", nd.option_flags ? nd.option_flags.join(" ") : "-"],
+    ["pmtu / rtt", nd.pmtu != null ? `${nd.pmtu} / ${nd.rtt_ms != null ? nd.rtt_ms + " ms" : "-"}` : "-"],
+    ...(() => { const c = (state.mesh.matrix[obs] || {})[selected];
+               return c && c.data ? [["data / meta", `${c.data} / ${c.meta}` + (c.rtt_ms != null ? ` · rtt ${c.rtt_ms} ms (${c.rtt_src})` : "")],
+                                     ["intent", (c.intent || "-") + (c.only ? ` (${c.only})` : "")]] : []; })(),
+    ["cipher suite (data / meta)", nd.datasuite === undefined || nd.datasuite === null
+        ? "not reported (older tincd)" : `${nd.datasuite} / ${nd.metasuite}`],
+    ["rx / tx", nd.rx_bytes != null ? `${nd.rx_packets} pkts ${nd.rx_bytes} B / ${nd.tx_packets} pkts ${nd.tx_bytes} B` : "-"],
+  ];
+  $("details").innerHTML = '<dl class="kv">' + rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("") + "</dl>";
+}
+
+// ---- history: recorded changes (diag/history.py), from /api/history
+let lastHistory = 0;
+function historyText(e) {
+  if (e.type === "host") return [e.ok ? "good" : "bad", `${e.ok ? "✓" : "✗"} ${e.host} ${e.ok ? "collected again" : "down: " + e.error}`];
+  if (e.type === "link") {
+    const cls = e.to === "unreachable" ? "bad" : (e.from === "unreachable" ? "good" : "info");
+    return [cls, `↔ ${e.pair.replace(">", " → ")}: ${e.from || "(none)"} ⇒ ${e.to || "(gone)"}`];
+  }
+  if (e.type === "rtt") {
+    const ms = x => x == null ? "-" : x.toFixed(1), slow = e.to != null && e.to > (e.fast_rtt_ms || 10);
+    return [slow ? "warn" : "info", `⏱ ${e.pair.replace(">", " → ")}: rtt ${ms(e.from)} ⇒ ${ms(e.to)} ms${slow ? " (slow)" : ""}`];
+  }
+  if (e.type === "finding") {
+    if (e.op === "-") return ["good", `− ${e.severity} [${e.id}] ${e.message} (cleared)`];
+    return [e.severity === "error" ? "bad" : e.severity === "warn" ? "warn" : "info", `+ ${e.severity} [${e.id}] ${e.message}`];
+  }
+  return ["info", JSON.stringify(e)];
+}
+function loadHistory(force) {
+  if (!force && Date.now() - lastHistory < 3000) return;
+  lastHistory = Date.now();
+  fetch("/api/history?since=1d&limit=200").then(r => r.json()).then(h => {
+    countSwitches(h.events || []);
+    const evs = (h.events || []).slice().reverse();
+    $("history").className = evs.length ? "" : "hint";
+    $("history").innerHTML = evs.length ? evs.map(e => {
+      const [cls, text] = historyText(e);
+      const t = new Date(e.t * 1000).toLocaleTimeString([], {hour12: false});
+      return `<div class="ev"><span class="t">${esc(t)}</span><span class="${cls}">${esc(text)}</span></div>`;
+    }).join("") : "No changes recorded in the last day.";
+  }).catch(() => {});
+}
+
+// ---- L3 / L2 split
+// how one direct link was made: "public" = the target's address is in the family file; "punched" = no listed
+// address, so tinc learned it (UDP hole punching, or AutoConnect on an edge's address); forwarded via X
+function linkHow(obs, target, info) {
+  const t = state.mesh.nodes[target] || {}, o = state.mesh.nodes[obs] || {};
+  const k = info ? info.kind : "unknown";
+  if (!info || k === "self") return null;
+  if (k === "unreachable") return { cls: "bad", how: "down" };
+  if (k === "forwarded" || k === "udp-relayed") return { cls: "fwd", how: `${k === "udp-relayed" ? "UDP relayed" : "forwarded"} via ${info.through || "?"}` };
+  // a hand-set UDP address (udp_pin / UDPAddress): strict, so either UDP to it or TCP, never another UDP address
+  if (info.pin) return info.pin_up ? { cls: "udp", how: `UDP to static ${info.pin}` }
+                                   : { cls: "pend", how: `TCP (UDP pin ${info.pin} not answering)`, fallback: true };
+  const pub = (t.family_addresses || []).length > 0, pubBack = (o.family_addresses || []).length > 0;
+  const udpAllowed = t.udp !== false && o.udp !== false;
+  if (k === "direct-udp") return { cls: "udp", how: pub ? "UDP to public address" : (pubBack ? "UDP, hole-punched (it dialled us)" : "UDP, hole-punched (learned address)") };
+  const why = udpAllowed ? "fell back from UDP" : "TCP by config";
+  return { cls: k === "direct-pending" ? "pend" : "tcp", how: `TCP ${pub ? "to public address" : "to learned address"}, ${k === "direct-pending" ? "UDP not confirmed yet" : why}`, fallback: udpAllowed };
+}
+function l3() {
+  const names = Object.keys(state.mesh.nodes).sort(), M = state.mesh.matrix, obs = Object.keys(M);
+  let h = '<table class="matrix"><tr><th class="row">node</th><th>VPN IPv4</th><th>VPN IPv6</th><th>reached by</th></tr>';
+  for (const n of names) {
+    const sn = state.mesh.nodes[n].subnets, by = obs.filter(o => o !== n && M[o][n] && M[o][n].kind !== "unreachable" && M[o][n].kind !== "unknown");
+    const others = obs.filter(o => o !== n).length;
+    h += `<tr><th class="row">${esc(n)}</th><td>${esc(sn.filter(x => !x.includes(":")).join(" ") || "-")}</td><td>${esc(sn.filter(x => x.includes(":")).join(" ") || "-")}</td>` +
+         `<td class="${by.length === others ? "k-direct-udp" : "k-unreachable"}">${by.length}/${others}</td></tr>`;
+  }
+  $("l3").innerHTML = h + "</table>";
+}
+function l2() {
+  const M = state.mesh.matrix, c = { pub: 0, punched: 0, fallback: 0, tcpcfg: 0, fwd: 0, down: 0 };
+  let h = '<table class="matrix"><tr><th class="row">from → to</th><th>path</th><th>how</th><th>underlay</th><th>rtt</th>' +
+          '<th title="history, last day: became direct UDP (a hole punch / UDP probe succeeded)">punch ok</th>' +
+          '<th title="history, last day: left direct UDP for TCP or unconfirmed UDP">UDP→TCP</th>' +
+          '<th title="history, last day: switched between a direct link and a forwarded one">direct↔fwd</th>' +
+          '<th title="history, last day: became unreachable">down</th></tr>';
+  for (const o of Object.keys(M).sort()) for (const t of Object.keys(M[o]).sort()) {
+    const info = M[o][t], x = linkHow(o, t, info);
+    if (!x) continue;
+    if (x.cls === "bad") c.down++; else if (x.cls === "fwd") c.fwd++;
+    else if (x.cls === "udp") (x.how.includes("public") ? c.pub++ : c.punched++);
+    else (x.fallback ? c.fallback++ : c.tcpcfg++);
+    const v = state.views[Object.keys(state.views).find(l => state.views[l].self === o)] || {};
+    const nd = (v.nodes || {})[t] || {};
+    const k = kindOf(info);
+    h += `<tr><th class="row">${esc(o)} → ${esc(t)}</th><td class="k-${k}">${KIND[k].short}</td><td>${esc(x.how)}</td>` +
+         `<td>${esc(nd.address && nd.address !== "unknown" ? nd.address + ":" + nd.port : "-")}</td><td>${info.rtt_ms != null ? info.rtt_ms + " ms" : "-"}</td>` +
+         ["punch", "fallback", "switch", "down"].map(f => `<td>${switches ? ((switches[o + ">" + t] || {})[f] || 0) : "…"}</td>`).join("") + "</tr>";
+  }
+  $("l2").innerHTML = h + "</table>";
+  const direct = c.pub + c.punched + c.fallback + c.tcpcfg;
+  $("counts").innerHTML = `<div class="counts"><b>${direct}</b> direct (UDP public <b>${c.pub}</b> · UDP hole-punched <b>${c.punched}</b> · ` +
+    `fell back to TCP <b>${c.fallback}</b> · TCP by config <b>${c.tcpcfg}</b>) · forwarded <b>${c.fwd}</b> · down <b>${c.down}</b>` +
+    `</div><div class="hint">Counts per link come from the recorded history (changes, last day), not packets. tinc does not ` +
+    `report how many UDP probes it sends, so "punch ok" counts successes: each time a link became direct UDP.</div>`;
+}
+// per pair, from history link events: punch = became direct-udp; fallback = left direct-udp for TCP/unconfirmed;
+// switch = direct <-> forwarded/relayed; down = became unreachable
+let switches = null;
+const isDirect = k => k && k.startsWith("direct"), isFwd = k => k === "forwarded" || k === "udp-relayed";
+function countSwitches(events) {
+  const s = {};
+  for (const e of events) {
+    if (e.type !== "link" || !e.pair) continue;
+    const c = s[e.pair] = s[e.pair] || { punch: 0, fallback: 0, switch: 0, down: 0 };
+    if (e.to === "direct-udp" && e.from !== "direct-udp") c.punch++;
+    if (e.from === "direct-udp" && (e.to === "direct-tcp" || e.to === "direct-pending")) c.fallback++;
+    if ((isDirect(e.from) && isFwd(e.to)) || (isFwd(e.from) && isDirect(e.to))) c.switch++;
+    if (e.to === "unreachable") c.down++;
+  }
+  switches = s;
+  if (state) l2();
+}
+
+function render() {
+  $("net").textContent = "· " + (state.net || "");
+  views(); draw(); findings(); l3(); l2(); matrix(); details();
+}
+
+// ---- live
+function connect() {
+  const es = new EventSource("/api/events");
+  es.addEventListener("state", ev => {
+    const s = JSON.parse(ev.data);
+    if (!s.mesh) return;
+    state = s; lastUpdate = Date.now();
+    if (view !== "cloud" && !(view in state.mesh.matrix)) view = "cloud";
+    const d = $("dot"); d.className = "dot"; void d.offsetWidth; d.className = "dot on";
+    render(); loadHistory(false);
+  });
+  es.onerror = () => { $("dot").className = "dot stale"; };
+}
+setInterval(() => {
+  if (!lastUpdate) return;
+  const age = Math.round((Date.now() - lastUpdate) / 1000);
+  $("when").textContent = `updated ${age}s ago`;
+  if (age > 15) $("dot").className = "dot stale";
+}, 1000);
+window.addEventListener("resize", () => { layoutKey = ""; draw(); });
+// ?view=<node> opens that observer's view; ?once fetches one state and stops (for screenshots and scripts).
+const params = new URLSearchParams(location.search);
+if (params.get("view")) view = params.get("view");
+if (params.has("once")) {
+  fetch("/api/state").then(r => r.json()).then(s => {
+    state = s; lastUpdate = Date.now();
+    if (view !== "cloud" && !(view in state.mesh.matrix)) view = "cloud";
+    render(); loadHistory(true); $("when").textContent = "one snapshot (?once)";
+  });
+} else {
+  connect();
+}
+</script>
+</body>
+</html>

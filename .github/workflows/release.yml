@@ -1,0 +1,48 @@
+# A tag vYYYYMMDD.N on main: test everything, then publish mesh-node and mesh-controller on PyPI (trusted publishing, no password).
+name: Release
+
+on:
+  push:
+    tags: ["v20[0-9][0-9][0-9][0-9][0-9][0-9].*"]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: The tag has the right form, its commit is on main, and both programs carry its number
+        run: |
+          echo "$GITHUB_REF_NAME" | grep -qxE 'v20[0-9]{6}\.[1-9][0-9]*'
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          grep -qxF "__version__ = \"${GITHUB_REF_NAME#v}\"" mesh-node/src/mesh_node/__init__.py
+          grep -qxF "__version__ = \"${GITHUB_REF_NAME#v}\"" mesh-controller/mesh_controller/__init__.py
+
+  test:
+    needs: version
+    uses: ./.github/workflows/test.yml
+
+  publish:
+    name: PyPI, ${{ matrix.package }}
+    needs: test
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {package: mesh-node, file: mesh_node, environment: pypi}
+          - {package: mesh-controller, file: mesh_controller, environment: pypi-controller}
+    environment: ${{ matrix.environment }}
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: wheels
+          path: wheels
+      - run: mkdir dist && mv wheels/${{ matrix.file }}-*.whl dist/ && ls dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
