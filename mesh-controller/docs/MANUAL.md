@@ -152,7 +152,7 @@ fast_rtt_ms  host  mid  250
 
 Two stages, always in this order:
 
-1. **Check and dry run** (changes nothing): `check` parses the file and reaches every host over ssh; `plan`
+1. **Check and dry run** (changes nothing): `check` parses the file, `check --probe` also reaches every host over ssh; `plan`
    probes each host and lists what would change there (binary, key, config files, service).
 2. **Apply**: `deploy` copies the binaries, makes the key on the host, writes the config, prepares the service
    and starts it, only where something differs. Then `status` checks it runs and pings across the VPN, and the
@@ -161,7 +161,7 @@ Two stages, always in this order:
    (`KillUserProcesses=yes`): run the deploy again there.
 
 ```bash
-mesh-controller check  fam.family             # parse + reach every host (read-only)
+mesh-controller check  fam.family --probe     # parse + reach every host (read-only)
 mesh-controller plan   fam.family             # what deploy WOULD change, per host (read-only)
 mesh-controller deploy fam.family             # apply the plan (needs your go on real hosts)
 mesh-controller deploy fam.family --host laptop        # one host only

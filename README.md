@@ -93,9 +93,9 @@ laptop   2   admin@laptop   -              auto
 ```
 
 ```bash
-mesh-controller check  my.family       # changes nothing: is the file right, is every computer reached?
-mesh-controller plan   my.family       # changes nothing: what would be done on each?
-mesh-controller deploy my.family       # do it
+mesh-controller check  my.family --probe  # changes nothing: is the file right, is every computer reached?
+mesh-controller plan   my.family          # changes nothing: what would be done on each?
+mesh-controller deploy my.family          # do it
 mesh-controller status my.family       # does it run, and do they answer each other?
 ```
 

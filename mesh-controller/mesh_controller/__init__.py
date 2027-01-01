@@ -1,6 +1,6 @@
 """mesh-controller: describe all computers of a mesh in one file, see what would change, apply it, watch every link.
 
-    mesh-controller check    FAMILY     is the file right, is every computer reached? (changes nothing)
+    mesh-controller check    FAMILY     is the file right? (--probe: and is every computer reached? changes nothing)
     mesh-controller plan     FAMILY     what would change on each (changes nothing)
     mesh-controller deploy   FAMILY     change it: only what differs
     mesh-controller status   FAMILY     does it run, and do they answer each other?

@@ -11,10 +11,10 @@ uv tool install mesh-controller       # or: pipx install mesh-controller
 uv tool install mesh-tinc             # the engine, built for Linux on x86_64
 mesh-tinc unpack                      # puts it where mesh-controller looks; starts nothing
 
-mesh-controller check  my.family      # changes nothing: is the file right, is every computer reached?
-mesh-controller plan   my.family      # changes nothing: what would be done on each?
-mesh-controller deploy my.family      # do it
-mesh-controller web    my.family      # watch it: http://127.0.0.1:8790/
+mesh-controller check  my.family --probe  # changes nothing: is the file right, is every computer reached?
+mesh-controller plan   my.family          # changes nothing: what would be done on each?
+mesh-controller deploy my.family          # do it
+mesh-controller web    my.family          # watch it: http://127.0.0.1:8790/
 ```
 
 How to write the file, and everything else: [the manual](https://github.com/congzhangzh/mesh-release-kit/blob/main/mesh-controller/docs/MANUAL.md).
