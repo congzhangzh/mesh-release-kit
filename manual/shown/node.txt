@@ -1,0 +1,6 @@
+network   my (this machine: server)
+tinc      running, tinc version 20270101.2
+family    any (from tinc's default)
+order     udp6, udp4, tcp6, tcp4 (tinc's default)
+peer      path now     delay    cipher
+laptop    udp4         20 ms    aes-256-gcm

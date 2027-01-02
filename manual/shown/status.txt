@@ -1,0 +1,4 @@
+[server] ✓ running; sees 2 node(s): server laptop
+[server]   ping over the VPN: 2 ok
+[laptop] ✓ running; sees 2 node(s): server laptop
+[laptop]   ping over the VPN: 2 ok

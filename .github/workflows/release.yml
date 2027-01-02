@@ -1,4 +1,5 @@
-# A tag vYYYYMMDD.N on main: test everything, then publish mesh-node and mesh-controller on PyPI (trusted publishing, no password).
+# A tag vYYYYMMDD.N on main: test everything, then publish mesh-node and mesh-controller on PyPI (trusted publishing, no password),
+# and the release on GitHub with the user manual in five languages.
 name: Release
 
 on:
@@ -46,3 +47,24 @@ jobs:
           path: wheels
       - run: mkdir dist && mv wheels/${{ matrix.file }}-*.whl dist/ && ls dist
       - uses: pypa/gh-action-pypi-publish@release/v1
+
+  release:
+    name: The release, with the manual
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: manual
+          path: booklets
+      - name: Release notes and booklets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd booklets && sha256sum -- *.pdf >SHA256SUMS && cat SHA256SUMS)
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --notes-file RELEASE-NOTES.md
+          gh release upload "$GITHUB_REF_NAME" booklets/*.pdf booklets/SHA256SUMS

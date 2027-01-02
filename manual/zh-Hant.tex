@@ -1,0 +1,261 @@
+\documentclass[10pt,oneside]{scrreprt}
+\usepackage[lang=zh-Hant]{mesh}
+\begin{document}
+\cover{你的電腦，\\一個網路}{使用者手冊}{輕巧、快速的網狀網路：你的每台電腦，無論在哪裡，都能連到其他每一台。}{版本}
+\inside{目錄}
+
+\chapter{這是什麼}
+你家裡有一台電腦，包裡有一台筆電，也許還租了一台小伺服器。它們各在各的網路裡，多半互相連不上。組網改變了這一點：每台電腦多了一個位址，走到哪裡都不變，其他電腦始終用這個位址找到它。
+
+\drawMesh{網際網路}{家裡}{咖啡廳}{辦公室}{直連}{經由伺服器}
+
+最短的路由它自己找。在家裡，兩台電腦直接通訊，資料不出家門。隔著網際網路，只要雙方的網路允許，也是直接通訊。如果不允許，就由你自己的另一台電腦轉交資料，而資料始終是密封的。
+
+\begin{keep}{要點}
+\begin{itemize}
+\item 用一個小檔案寫下你有哪些電腦。
+\item 一個指令告訴你會改動什麼，再一個指令才去執行。
+\item 從此在任何地方都能用 \code{ssh} 登入你的筆電，其他程式也一樣能連上。
+\item 它只傳送你的電腦之間的資料。你上網的方式和以前一樣。
+\end{itemize}
+\end{keep}
+
+\section{三個程式}
+\begin{tabularx}{\linewidth}{@{}P{29mm}LP{31mm}@{}}\toprule
+\head{程式} & \head{做什麼} & \head{裝在哪裡} \\\midrule
+\code{mesh-controller} & 控制台：設定所有電腦，照看每一條連線 & 你輸入指令的那一台 \\
+\code{mesh-node} & 單台電腦上的視窗：連著誰、怎麼連的、有多快 & 哪台想用就裝哪台 \\
+\code{mesh-tinc} & 傳送資料的引擎 & 由 mesh-controller 裝到每台電腦 \\\bottomrule
+\end{tabularx}
+
+網路運作時並不需要控制台。把那台電腦關掉，其他電腦照常連著。
+
+\section{五個詞}
+\begin{tabularx}{\linewidth}{@{}P{29mm}L@{}}\toprule
+\head{家族} & 同一個網路裡的所有電腦，以及描述它們的那個檔案 \\
+\head{第一台} & 其他電腦最先呼叫的那一台。它需要一個能從網際網路連到的位址 \\
+\head{直連} & 兩台電腦直接通訊，中間沒有第三台 \\
+\head{經由伺服器} & 由你的一台電腦（這裡是 \code{server}）轉交資料 \\
+\head{UDP 和 TCP} & 傳送資料的兩種方式。這裡 UDP 更快；遇到封住 UDP 的網路，就改用 TCP \\\bottomrule
+\end{tabularx}
+
+\chapter{先看一看}
+什麼都不用裝，就能看到一個完整的網路。一個指令會在容器裡啟動五台模擬的電腦，結束後全部清除。你需要 Linux、git，以及 podman 或 docker。
+
+\begin{cmd}
+git clone https://github.com/congzhangzh/mesh-release-kit
+cd mesh-release-kit
+CONTAINER_TOOL=podman ./simulate.sh
+\end{cmd}
+
+大約需要一分鐘。這五台就是開頭那張圖裡的五台：網際網路上的伺服器，家裡的 \code{desk} 和 \code{nas}，咖啡廳裡的筆電，還有一間不讓 UDP 出去的辦公室。接著是三個場景：它們互相找到對方；筆電回到家裡；家裡的路由器不再讓 UDP 通往網際網路。
+
+某次模擬中，筆電是這樣連到其他幾台的：
+
+\begin{tabularx}{\linewidth}{@{}P{21mm}LLLL@{}}\toprule
+\head{筆電} & \code{server} & \code{desk} & \code{nas} & \code{office} \\\midrule
+在咖啡廳 & 直連，UDP，20~ms & 直連，UDP，20~ms & 經由伺服器，40~ms & 經由伺服器，40~ms \\
+在家 & 直連，UDP，20~ms & 直連，UDP，0~ms & 直連，UDP，0~ms & 經由伺服器，41~ms \\
+在家，對外沒有 UDP & 直連，TCP，20~ms & 直連，UDP，0~ms & 直連，UDP，0~ms & 經由伺服器，40~ms \\\bottomrule
+\end{tabularx}
+
+整個過程不需要任何人動手。換了網路之後，筆電大約有 1 秒收不到伺服器的訊息；UDP 被封之後，大約是 14 秒。
+
+想留在這五台電腦中間自己試試，就加上 \code{-{}-shell}。這時可以用 \code{on laptop ping desk} 這樣的指令，輸入 \code{exit} 則全部清除。
+
+\begin{care}{用 docker 之前，請想一想}
+這個容器要建立自己的網路。用 docker 時，它為此得到的權限幾乎等於你電腦上的 root。用 podman、以普通使用者執行時，它能做的事絕不會超過你本人。所以上面的指令指定了 podman。
+\end{care}
+
+\chapter{連接你的電腦}
+這一章連接兩台 Linux 電腦：\code{server} 和 \code{laptop}。電腦再多，也只是在同一個檔案裡多寫幾行。
+
+\section{你需要什麼}
+\begin{itemize}
+\item \head{一台能從網際網路連到的電腦}，655 連接埠的 UDP 和 TCP 都要能到達：租來的伺服器，或者由家裡路由器轉送的連接埠。
+\item 從你輸入指令的地方，能用 \head{ssh 登入每台電腦}：以 root 登入，或者用一個 \code{sudo} 不需要密碼的使用者。
+\item 每台電腦上有 \code{ip}、\code{ping} 和 \code{tar}。幾乎每個 Linux 都有。
+\item 你輸入指令的地方要有 Python 3.9 或更新的版本，以及 \code{uv}。用 \code{pipx install} 代替 \code{uv tool install} 也可以。
+\end{itemize}
+
+\section{安裝控制台}
+\begin{cmd}
+uv tool install mesh-controller
+uv tool install mesh-tinc
+mesh-tinc unpack
+\end{cmd}
+最後一行把引擎放到控制台會去找的地方，並不啟動任何東西。這個套件適用於 x86\_64 的 Linux；其他處理器需要自己編譯，方法見參考手冊。
+
+\section{描述你的家族}
+寫下這個檔案，換成你自己的名字和位址，取名為 \code{my.family}：
+\shown{family}
+
+空行以上是整個網路的設定，都可以照用；只有 \code{first} 必須寫你自己的第一台電腦的名字。\code{=} 兩邊的空格要保留。空行以下，每台電腦一行：
+
+\begin{tabularx}{\linewidth}{@{}P{17mm}L@{}}\toprule
+\code{name} & 字母、數字和 \code{\_}。以後不要改名，改了就會變成另一台新電腦 \\
+\code{id} & 這台電腦獨有的編號，位址由它而來：2 就是 \code{10.213.0.2}。以後也不要把它給別的電腦用 \\
+\code{ssh} & 控制台怎樣登入 \\
+\code{address} & 其他電腦從外面連到它的位址。\code{-} 表示沒有，由它自己去呼叫別人 \\
+\code{udp} & \code{on} 或 \code{auto}：能通就用 UDP。\code{off}：從不使用 \\\bottomrule
+\end{tabularx}
+
+如果你的網路已經在用 \code{10.213.…}，請給 \code{ipv4} 另選一個範圍。
+
+\section{先看，再做}
+前兩個指令不會改動任何東西：
+\begin{cmd}
+mesh-controller check my.family --probe
+mesh-controller plan my.family
+\end{cmd}
+\code{check} 告訴你檔案寫得對不對，每台電腦能不能連上。\code{plan} 說明在每台電腦上會做什麼，大致是這樣：
+\shown{plan}
+如果這正是你想要的，就執行，然後看結果：
+\begin{cmd}
+mesh-controller deploy my.family
+mesh-controller status my.family
+\end{cmd}
+\shown{status}
+
+每台電腦自己產生私鑰，私鑰從不離開那台電腦。再執行一次 \code{deploy}，它會發現一切都是最新的，什麼也不改。
+
+\section{開始使用}
+在筆電上，無論它在哪裡：
+\begin{cmd}
+ping 10.213.0.1
+ssh root@10.213.0.1
+\end{cmd}
+反過來也一樣，位址是 \code{10.213.0.2}。凡是能填位址的程式都能用：傳檔案、遠端桌面、你自己的網頁。
+
+如果沒有回應，請看第 \ref{wrong} 章。
+
+\chapter{日常使用}
+大多數日子裡，你什麼都不用做。它隨電腦一起啟動，跟著電腦從一個網路到另一個網路，並自己尋找更好的路。
+
+\section{在一台電腦上}
+\code{mesh-node} 顯示這台電腦的連線情況。有一個小視窗 \code{mesh-node}，也有功能相同的命令列版本 \code{mesh-node-cli}：
+\begin{cmd}
+uv tool install mesh-node
+sudo "$(command -v mesh-node-cli)" status
+\end{cmd}
+\shown{node}
+需要 \code{sudo}，是因為私鑰和設定放在同一個資料夾裡。\code{path now} 下面是此刻使用的路：\code{udp6} 和 \code{udp4} 是走 IPv6 或 IPv4 的 UDP，\code{tcp6} 和 \code{tcp4} 是 TCP，\code{via server} 表示經由伺服器。\code{delay} 下面的 \code{-} 不是故障，只是沒有測量，這時請用 \code{ping}。
+
+\begin{tabularx}{\linewidth}{@{}P{41mm}L@{}}\toprule
+\head{\code{mesh-node-cli} 後面加上} & \head{作用} \\\midrule
+\code{ping laptop} & 它有沒有回應，有多快？不寫名字就是全部 \\
+\code{speed} & 每台電腦此刻的收發速度，按 Ctrl-C 結束 \\
+\code{retry} & 立刻重試斷開的連線，正常的連線不受影響 \\
+\code{disconnect my}, \code{connect my} & 離開網路（重新開機後也不會自動連上），以及重新加入 \\
+\code{history}, \code{diff}, \code{restore} & 每次改動都會留下之前的設定：可以檢視、比較、還原 \\
+\code{log -{}-export} \textsf{檔案} & 把狀態和最近的記錄存成一個文字檔案，方便向人求助。裡面有你的電腦位址 \\\bottomrule
+\end{tabularx}
+
+\section{同時看所有電腦}
+在控制台所在的電腦上：
+\begin{cmd}
+mesh-controller web my.family
+\end{cmd}
+然後在瀏覽器中開啟 \url{http://127.0.0.1:8790/}。頁面畫出每台電腦和每條連線，以及每條路所需的時間。在終端裡，\code{mesh-controller tui my.family} 用表格顯示同樣的內容，按 \code{q} 退出。只是檢視，永遠不會改動任何東西。
+
+\section{增加一台電腦}
+加上一行，用新的名字和新的編號，然後像之前一樣執行 \code{plan} 和 \code{deploy}。其他電腦會得到新的公鑰，並短暫地重新啟動組網程式。
+
+請盡早\head{讓第二台電腦也有位址}。如果只有一台有，它關機期間，其他電腦就互相找不到了，除非它們之間已經有了直連的路。
+
+\section{移除一台電腦}
+\label{out}刪掉它那一行，然後對整個家族執行 \code{deploy}。其他電腦都會忘掉它的公鑰。那台電腦自己還會不斷嘗試連線，所以也要在它上面停掉組網程式，方法見第 \ref{away} 章。
+
+\begin{care}{電腦遺失或被偷}
+刪掉它那一行，並立刻\head{對其餘所有電腦}執行 \code{deploy}。這裡沒有作廢公鑰的名單：執行時正好關著機的電腦仍然記得舊的公鑰，會放它進來。等那台電腦開機後，請再執行一次。
+\end{care}
+
+\chapter{出問題的時候}
+\label{wrong}請按這個順序檢視，大多數故障在前兩步就能看出來。
+\begin{enumerate}
+\item \code{mesh-controller status my.family}：每台電腦上都在運作嗎？互相有回應嗎？
+\item \code{mesh-controller snapshot my.family}：從每台電腦的角度看，哪裡不對？最後會用文字列出發現的問題，或者顯示 \code{no findings}。
+\item 在那台電腦上執行 \code{sudo journalctl -u tfam-my -n 50}，可以看到引擎最近的記錄。
+\end{enumerate}
+
+\begin{tabularx}{\linewidth}{@{}P{35mm}L@{}}\toprule
+\head{你看到的} & \head{多半的原因和辦法} \\\midrule
+\code{collect-failed} & 控制台登入不了。手動試一下同樣的 \code{ssh}，再在那邊試 \code{sudo -n true} \\
+誰都連不上誰 & 第一台電腦關著，或者 655 連接埠沒開：在它的防火牆和主機業者那裡，UDP \head{和} TCP 都要開啟 \\
+總是 TCP，從來不是 UDP & 中間的某個網路封住了 UDP。能用，只是慢一些。請在有位址的那台電腦上開啟 UDP 655 \\
+總是 \code{over server} & 兩邊的網路都不讓對方直接進來。兩個嚴格的網路之間，這很正常。給其中一台一個位址，就能直連 \\
+慢 & 用 \code{mesh-controller tui my.family} 檢視走的是哪條路、要多久。經由伺服器時，兩段路的時間都要算上，還受伺服器自身線路的影響 \\
+\code{no permission to look} & 像上一章那樣，在前面加上 \code{sudo} \\
+有一台始終進不來 & 它用的是原版 tinc，與這裡的不相容；或者它的金鑰變了。請對整個家族再執行一次 \code{deploy} \\\bottomrule
+\end{tabularx}
+
+\section{改壞了怎麼辦}
+改的是家族檔案：把原來的那一行改回去，再執行 \code{deploy}。用 \code{mesh-node} 改的：\code{history} 列出各個版本，\code{diff} 檢視其中一個，\code{restore} 還原它，還原前會問你兩次。
+
+提問和報告故障：\web{github.com/congzhangzh/mesh-release-kit/issues}。傳送之前請先去掉你的位址，那裡的內容誰都看得到。
+
+\chapter{哪些是安全的，哪些不是}
+\begin{itemize}
+\item \head{途中沒有人能讀到你的資料。}從一端到另一端全程加密。轉交資料的那台電腦也讀不到，它只看得到誰在和誰通訊、有多少資料。
+\item \head{私鑰留在產生它的地方。}控制台只收集可以公開的那一半。
+\item \head{你上網的方式不變。}它不新增防火牆規則，也不改變你通往網際網路的路。
+\end{itemize}
+
+下面這些要靠你自己留心：
+\begin{itemize}
+\item \head{在裡面，誰都能連到誰。}如果某個服務監聽一台電腦的所有位址，那麼你的所有電腦現在都能連到它。只讓你信得過的電腦進來，密碼也要照常使用。
+\item \head{每台電腦都知道其他電腦的網際網路位址。}
+\item \head{保管好控制台。}誰拿到它和它的 ssh 金鑰，誰就拿到了你所有的電腦。家族檔案也不要給別人看，裡面有全部位址。
+\item \head{網頁只給這台電腦自己看。}它不要求密碼。想從別的電腦檢視，請透過 ssh：
+\end{itemize}
+\begin{cmd}
+ssh -L 8790:127.0.0.1:8790 you@control-desk
+\end{cmd}
+
+\begin{care}{依賴它之前，請先了解}
+這是一個人的業餘作品，不承諾提供支援。引擎是 tinc 1.1 的修改版，除作者之外，還沒有人審查過這些修改的安全性。測試最多的是 Linux；macOS 和 Windows 也能加入，但還在試驗階段。
+\end{care}
+
+\chapter{和 AI 代理程式一起使用}
+替你工作的 AI 代理程式和你一樣使用這個網路：它用普通的 \code{ssh} 連到每台電腦，也能以資料的形式讀取狀態。
+\begin{cmd}
+mesh-controller snapshot my.family --json
+mesh-node-cli status --json
+\end{cmd}
+\code{check}、\code{plan}、\code{status} 和 \code{snapshot} 可以讓它隨意執行，它們不會改動任何東西。\code{deploy} 請留給自己：讓它給出家族檔案裡要改的那一行，以及 \code{plan} 的輸出，兩樣都看過，再點頭同意。
+
+不妨先問它一個問題：為什麼我的筆電只能經由伺服器連到辦公室？
+
+\following{全部移除}
+\label{away}在每台電腦上，以 root 執行：
+\shown{remove}
+第一行停止組網程式，下次開機也不再啟動。第二行刪除它的設定和金鑰，第三行刪除程式；如果你的另一個網路還在用這些程式，就跳過第三行。
+
+在你輸入指令的地方：
+\begin{cmd}
+uv tool uninstall mesh-controller mesh-tinc mesh-node
+\end{cmd}
+你的家族檔案會留下。資料夾 \code{\textasciitilde/.local/share/mesh-controller} 也會留下，裡面有引擎、公鑰和記錄，直到你自己刪除。
+
+\chapter{一頁總覽}
+\begin{tabularx}{\linewidth}{@{}P{62mm}L@{}}\toprule
+\multicolumn{2}{@{}l}{\head{在控制台上}，每條後面都加 \code{my.family}} \\\midrule
+\code{mesh-controller check} … \code{-{}-probe} & 檔案對不對，每台都連得上嗎？ \\
+\code{mesh-controller plan} & 會改動什麼？ \\
+\code{mesh-controller deploy} & 執行 \\
+\code{mesh-controller status} & 在運作嗎，有回應嗎？ \\
+\code{mesh-controller snapshot} & 哪裡不對？ \\
+\code{mesh-controller web}, \code{tui} & 檢視全貌 \\
+\code{mesh-controller history} … \code{-{}-since 2h} & 最近兩小時有什麼變化？（\code{web} 或 \code{tui} 開著的時候才有記錄） \\\midrule
+\multicolumn{2}{@{}l}{\head{在一台電腦上}，前面加 \code{sudo}} \\\midrule
+\code{mesh-node-cli status} & 這台電腦是怎麼連的？ \\
+\code{mesh-node-cli ping} & 誰有回應？ \\
+\code{mesh-node-cli speed} & 現在有多快？ \\
+\code{mesh-node-cli retry} & 現在再試一次 \\
+\code{mesh-node-cli history} & 以前有過哪些設定？ \\\bottomrule
+\end{tabularx}
+
+\vfill
+{\footnotesize\color{grey}\raggedright 其餘內容見參考手冊（英文）：\\\web{github.com/congzhangzh/mesh-release-kit/blob/main/mesh-controller/docs/MANUAL.md}\par\smallskip
+本手冊對應 mesh-release-kit 的 \version{} 版，並已在 Linux 上核對過。它和程式一樣，採用 GPL 第 2 版或更新版本授權。原始檔在專案的 \code{manual} 資料夾中。\par}
+\end{document}

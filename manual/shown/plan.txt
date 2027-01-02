@@ -1,0 +1,8 @@
+== plan my: 2 host(s), first node server, cipher aes-256-gcm
+[server] → binary install from …/dist/20270101.2/linux-x86_64
+[server] → key will be generated on the host
+[server] → config: tinc.conf, tinc-up, tinc-down, hosts/server, …
+[server] → service will start
+[laptop] → binary install from …/dist/20270101.2/linux-x86_64
+…
+dry run only; apply with: mesh-controller deploy my.family

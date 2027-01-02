@@ -22,7 +22,7 @@ import importlib
 import os
 import sys
 
-__version__ = "20270101.1"
+__version__ = "20270102.1"
 
 # command -> the program that does it, and whether that program wants the command's own name first
 PROGRAMS = {

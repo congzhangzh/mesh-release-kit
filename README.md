@@ -17,6 +17,9 @@ Everything but the engine is in this one place:
 
 (`pipx install …` does the same as `uv tool install …`.)
 
+**The user manual**, a booklet of a few pages to read or print: English, 日本語, Français, 简体中文, 繁體中文, each as a PDF with
+[the newest release](https://github.com/congzhangzh/mesh-release-kit/releases/latest).
+
 A hobby project by one person: no promise of support. Linux is what is tested most.
 
 ## 1. See it, on one computer, in about a minute
@@ -133,6 +136,9 @@ cd mesh-node       && python3 -X utf8 -m unittest discover -s tests       # its 
 cd mesh-controller && python3 -X utf8 -m unittest discover -s tests && python3 -X utf8 -m unittest discover -s family/tests
 test/system.sh docker.io/library/debian:stable <folder with the three packages>     # one Linux of the list above
 ```
+
+The user manual is LaTeX, in [manual](manual): one file for each language, the commands they all show in `manual/shown`.
+`manual/make.sh 20270102.1 out` sets the five booklets; it needs docker, or podman with `ENGINE=podman`.
 
 mesh-node and mesh-controller have one version number; [versions.txt](versions.txt) names the engine they were tested with.
 

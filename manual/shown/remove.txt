@@ -1,0 +1,4 @@
+systemctl disable --now tfam-my
+rm -r /etc/tinc/my /etc/systemd/system/tfam-my.service
+rm -r /opt/tinc-fam
+systemctl daemon-reload

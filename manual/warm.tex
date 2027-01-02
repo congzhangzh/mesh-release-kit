@@ -1,0 +1,5 @@
+% not a text: sets one letter in each typeface while the image is made, so that LuaTeX keeps them read
+\documentclass{article}\usepackage{luatexja-fontspec}\begin{document}
+\def\one#1{{\fontspec{#1}a}}\one{TeX Gyre Pagella}\one{TeX Gyre Pagella Bold}\one{TeX Gyre Pagella Italic}\one{TeX Gyre Heros}\one{TeX Gyre Heros Bold}\one{DejaVu Sans Mono}\one{DejaVu Sans Mono Bold}
+\def\two#1{{\jfontspec{Noto Serif CJK #1}字}{\jfontspec{Noto Serif CJK #1 Bold}字}{\jfontspec{Noto Sans CJK #1}字}{\jfontspec{Noto Sans CJK #1 Bold}字}}\two{JP}\two{SC}\two{TC}
+\end{document}

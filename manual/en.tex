@@ -1,0 +1,261 @@
+\documentclass[10pt,oneside]{scrreprt}
+\usepackage[lang=en]{mesh}
+\begin{document}
+\cover{Your computers,\\one network}{The user manual}{A light, fast mesh: every computer of yours reaches every other one, wherever it is.}{Version}
+\inside{Contents}
+
+\chapter{What it is}
+You have a computer at home, a laptop in your bag, perhaps a small server you rent. Each sits in a network of its own, and mostly they cannot reach each other. A mesh changes that: every computer gets one more address, which stays the same wherever the computer is, and under this address all the others reach it.
+
+\drawMesh{the internet}{at home}{in a cafe}{at the office}{direct}{over the server}
+
+The mesh looks for the shortest way by itself. At home two computers talk directly, and nothing leaves the house. Over the internet they also talk directly when their networks allow it. When they do not, a computer of your own passes the data on, still sealed.
+
+\begin{keep}{In short}
+\begin{itemize}
+\item You describe your computers in one small file.
+\item One command shows what would change, a second one does it.
+\item From then on \code{ssh} to your laptop works from anywhere, and so does everything else.
+\item The mesh carries only what your computers send each other. Your way to the internet stays as it was.
+\end{itemize}
+\end{keep}
+
+\section{Three programs}
+\begin{tabularx}{\linewidth}{@{}P{29mm}LP{31mm}@{}}\toprule
+\head{Program} & \head{What it is for} & \head{Where it goes} \\\midrule
+\code{mesh-controller} & The control desk: it sets up all computers and watches every link & One computer, where you type \\
+\code{mesh-node} & Your seat at one computer: who is connected, how, how fast & Any computer, if you like \\
+\code{mesh-tinc} & The engine that carries the data & mesh-controller puts it on every computer \\\bottomrule
+\end{tabularx}
+
+The mesh does not need the control desk to run. You can switch that computer off, and all the others go on.
+
+\section{Five words}
+\begin{tabularx}{\linewidth}{@{}P{29mm}L@{}}\toprule
+\head{Family} & All computers of one mesh, and the file that describes them \\
+\head{First computer} & The one that the others call first. It needs an address on the internet \\
+\head{Direct} & Two computers talk without a third one in between \\
+\head{Over server} & A computer of yours, here \code{server}, passes the data on \\
+\head{UDP, TCP} & Two ways to send data. UDP is the faster one here; where a network blocks it, the mesh takes TCP \\\bottomrule
+\end{tabularx}
+
+\chapter{See it first}
+You can look at a whole mesh before you install anything. One command starts five pretend computers inside a container on your computer, and takes them away again. You need Linux, git, and podman or docker.
+
+\begin{cmd}
+git clone https://github.com/congzhangzh/mesh-release-kit
+cd mesh-release-kit
+CONTAINER_TOOL=podman ./simulate.sh
+\end{cmd}
+
+It takes about a minute. The five are those of the picture on the first pages: a server on the internet, \code{desk} and \code{nas} at home, a laptop in a cafe, and an office that lets no UDP out. Three scenes follow: they find each other; the laptop comes home; the router at home stops letting UDP out to the internet.
+
+This is how the laptop reached the others in one run:
+
+\begin{tabularx}{\linewidth}{@{}P{21mm}LLLL@{}}\toprule
+\head{The laptop} & \code{server} & \code{desk} & \code{nas} & \code{office} \\\midrule
+in the cafe & direct, UDP, 20~ms & direct, UDP, 20~ms & over server, 40~ms & over server, 40~ms \\
+at home & direct, UDP, 20~ms & direct, UDP, 0~ms & direct, UDP, 0~ms & over server, 41~ms \\
+at home, without UDP outside & direct, TCP, 20~ms & direct, UDP, 0~ms & direct, UDP, 0~ms & over server, 40~ms \\\bottomrule
+\end{tabularx}
+
+Nobody had to do anything in between. After the move the laptop heard nothing from the server for about one second; after UDP was blocked, for about 14 seconds.
+
+To stay among the five and try things yourself, add \code{-{}-shell}. Then \code{on laptop ping desk} works, and \code{exit} removes everything.
+
+\begin{care}{With docker, think for a moment}
+The container makes networks of its own. With docker, the rights it needs for that are close to being root on your computer. With podman, as your normal user, it can never do more than you can. That is why the line above names podman.
+\end{care}
+
+\chapter{Connect your computers}
+This chapter connects two Linux computers, \code{server} and \code{laptop}. More computers are more lines in the same file.
+
+\section{What you need}
+\begin{itemize}
+\item \head{One computer that the internet reaches} on port 655, by UDP and TCP: a rented server, or a port forwarded by your router at home.
+\item \head{ssh to each computer}, as root or as a user with \code{sudo} without a password, from the place where you type.
+\item On each: \code{ip}, \code{ping} and \code{tar}. Almost every Linux has them.
+\item Where you type: Python 3.9 or newer, and \code{uv}. With \code{pipx install} instead of \code{uv tool install} it works as well.
+\end{itemize}
+
+\section{Install the control desk}
+\begin{cmd}
+uv tool install mesh-controller
+uv tool install mesh-tinc
+mesh-tinc unpack
+\end{cmd}
+The last line puts the engine where the control desk looks for it. It starts nothing. The package is for Linux on x86\_64; for another processor the reference manual shows how to build it.
+
+\section{Describe the family}
+Write this file, with your own names and addresses, and call it \code{my.family}:
+\shown{family}
+
+Above the empty line stand the settings of the whole mesh. You can keep them all; only \code{first} must be the name of your own first computer. Keep the spaces around each \code{=}. Below stands one line for each computer:
+
+\begin{tabularx}{\linewidth}{@{}P{17mm}L@{}}\toprule
+\code{name} & Letters, digits and \code{\_}. Don't rename a computer later: it would become a new one \\
+\code{id} & A number of its own. It makes the address: 2 becomes \code{10.213.0.2}. Never give it to another computer later \\
+\code{ssh} & How the control desk logs in \\
+\code{address} & Where the others reach it from outside. A \code{-} means: nowhere, it calls the others itself \\
+\code{udp} & \code{on} or \code{auto}: UDP where it gets through. \code{off}: never \\\bottomrule
+\end{tabularx}
+
+If your networks already use \code{10.213.…}, choose another range for \code{ipv4}.
+
+\section{Look first, then do it}
+The first two commands change nothing:
+\begin{cmd}
+mesh-controller check my.family --probe
+mesh-controller plan my.family
+\end{cmd}
+\code{check} tells you whether the file is right and every computer is reached. \code{plan} says what would be done on each of them, about like this:
+\shown{plan}
+If that is what you want, do it, and look at the result:
+\begin{cmd}
+mesh-controller deploy my.family
+mesh-controller status my.family
+\end{cmd}
+\shown{status}
+
+Each computer makes its own private key, and that key never leaves it. If you run \code{deploy} a second time, it finds everything up to date and changes nothing.
+
+\section{Use it}
+On the laptop, wherever it is:
+\begin{cmd}
+ping 10.213.0.1
+ssh root@10.213.0.1
+\end{cmd}
+It works the same way in the other direction, with \code{10.213.0.2}, and with everything else that takes an address: files, a remote desktop, your own web pages.
+
+If nothing answers, go to chapter \ref{wrong}.
+
+\chapter{Every day}
+Most days there is nothing to do. The mesh starts with the computer, follows it from one network to the next, and looks for a better way by itself.
+
+\section{At one computer}
+\code{mesh-node} shows how this computer is connected. There is a small window, \code{mesh-node}, and the same for the command line, \code{mesh-node-cli}:
+\begin{cmd}
+uv tool install mesh-node
+sudo "$(command -v mesh-node-cli)" status
+\end{cmd}
+\shown{node}
+It needs \code{sudo} because the private key lies in the same folder as the settings. Under \code{path now} you see the way that is used at this moment: \code{udp6} and \code{udp4} are UDP over IPv6 or IPv4, \code{tcp6} and \code{tcp4} are TCP, and \code{via server} means over the server. A \code{-} under \code{delay} is no fault: it was just not measured. Use \code{ping} then.
+
+\begin{tabularx}{\linewidth}{@{}P{41mm}L@{}}\toprule
+\head{After \code{mesh-node-cli}} & \head{What it does} \\\midrule
+\code{ping laptop} & Does it answer, and how fast? Without a name: all of them \\
+\code{speed} & How much goes to and fro now, for each computer, until Ctrl-C \\
+\code{retry} & Try the missing connections now. Those that work stay up \\
+\code{disconnect my}, \code{connect my} & Leave the mesh, also after a restart, and come back \\
+\code{history}, \code{diff}, \code{restore} & Every change keeps the setting before it: look at them, compare, go back \\
+\code{log -{}-export} \textit{file} & State and last messages as one text file, for asking somebody. Your computers' addresses are in it \\\bottomrule
+\end{tabularx}
+
+\section{All of them at once}
+Where the control desk is:
+\begin{cmd}
+mesh-controller web my.family
+\end{cmd}
+Then open \url{http://127.0.0.1:8790/} in your browser. The page draws every computer and every link, with the time each way takes. In a terminal, \code{mesh-controller tui my.family} shows the same as tables; \code{q} ends it. Looking never changes anything.
+
+\section{Add a computer}
+Add a line with a new name and a new id, then \code{plan} and \code{deploy} as before. The other computers learn the new key and restart the mesh for a moment.
+
+Give a \head{second computer an address} as soon as you can. With only one, the others lose the way to each other while it is off, unless they have found a direct one.
+
+\section{Take a computer out}
+\label{out}Delete its line and deploy the whole family. All others forget its key. The computer itself goes on trying, so stop the mesh there too, as chapter \ref{away} shows.
+
+\begin{care}{A lost or stolen computer}
+Delete its line and deploy at once, \head{to every other computer}. There is no list of blocked keys: a computer that was switched off during the deploy still knows the old key and would let it in. Deploy again when it is back.
+\end{care}
+
+\chapter{When something is wrong}
+\label{wrong}Look in this order; most faults show in the first two steps.
+\begin{enumerate}
+\item \code{mesh-controller status my.family}: does the mesh run on each computer, and do they answer?
+\item \code{mesh-controller snapshot my.family}: what does not fit, seen from every computer? It ends with findings in plain words, or with \code{no findings}.
+\item On the computer itself: \code{sudo journalctl -u tfam-my -n 50} shows the last messages of the engine.
+\end{enumerate}
+
+\begin{tabularx}{\linewidth}{@{}P{35mm}L@{}}\toprule
+\head{What you see} & \head{What it mostly is, and what helps} \\\midrule
+\code{collect-failed} & The control desk cannot log in. Try the same \code{ssh} by hand, and \code{sudo -n true} there \\
+Nobody reaches anybody & The first computer is off, or port 655 is closed: open it for UDP \head{and} TCP, in the firewall there and at your provider \\
+Always TCP, never UDP & A network in between blocks UDP. It works, only slower. Open UDP 655 on the computer with the address \\
+Always \code{over server} & Neither network lets the other in directly. That is normal for two strict networks. An address for one of the two makes the way direct \\
+Slow & \code{mesh-controller tui my.family} shows the way and its time. Over the server, both parts of the way count, and the server's own line \\
+\code{no permission to look} & Put \code{sudo} in front, as in the chapter before \\
+A computer never comes in & It runs the original tinc, which does not fit this one, or its key has changed. Deploy the whole family again \\\bottomrule
+\end{tabularx}
+
+\section{After a change that was not good}
+A change in the family file: put the old line back and deploy. A change made with \code{mesh-node}: \code{history} lists the versions, \code{diff} shows one, \code{restore} brings it back and asks twice before it does.
+
+Questions and faults: \web{github.com/congzhangzh/mesh-release-kit/issues}. Take your addresses out of what you send; everybody can read it there.
+
+\chapter{What is safe, and what is not}
+\begin{itemize}
+\item \head{Nobody on the way can read your data.} It is encrypted from one end to the other. The computer that passes it on cannot read it either; it sees who talks to whom, and how much.
+\item \head{Private keys stay where they were made.} The control desk only collects the public half.
+\item \head{Your internet stays as it was.} The mesh makes no firewall rule and does not change your way to the internet.
+\end{itemize}
+
+And these are for you to look after:
+\begin{itemize}
+\item \head{Everyone inside reaches everyone.} A service that listens on all addresses of a computer can now be reached from all your computers. Let only computers in that you trust, and keep your passwords.
+\item \head{Each computer knows the others' internet addresses.}
+\item \head{Look after the control desk.} Whoever has it, with its ssh keys, has all your computers. Keep the family file to yourself as well: it holds all addresses.
+\item \head{The web page is for this computer only.} It asks for no password. From another computer, go through ssh:
+\end{itemize}
+\begin{cmd}
+ssh -L 8790:127.0.0.1:8790 you@control-desk
+\end{cmd}
+
+\begin{care}{Before you rely on it}
+It is a hobby project by one person, without a promise of support. The engine is a changed version of tinc 1.1, and nobody but the author has examined the changes for security. Linux is tested most; macOS and Windows can take part, as an experiment.
+\end{care}
+
+\chapter{With an AI agent}
+An AI agent that works for you uses the mesh as you do: it reaches every computer by plain \code{ssh}, and it can read the state as data.
+\begin{cmd}
+mesh-controller snapshot my.family --json
+mesh-node-cli status --json
+\end{cmd}
+Let it run \code{check}, \code{plan}, \code{status} and \code{snapshot} as it likes: they change nothing. Keep \code{deploy} for yourself: ask for the changed line of the family file and the output of \code{plan}, read both, then say yes.
+
+A good first question: “Why does my laptop reach the office only over the server?”
+
+\following{Take it away again}
+\label{away}On each computer, as root:
+\shown{remove}
+The first line stops the mesh, also for the next start. The second removes its settings and its key, the third the programs; leave the third out if another mesh of yours uses them.
+
+Where you type:
+\begin{cmd}
+uv tool uninstall mesh-controller mesh-tinc mesh-node
+\end{cmd}
+Your family file stays, and so does the folder \code{\textasciitilde/.local/share/mesh-controller}, with the engine, the public keys and the logs, until you delete it.
+
+\chapter{All on one page}
+\begin{tabularx}{\linewidth}{@{}P{62mm}L@{}}\toprule
+\multicolumn{2}{@{}l}{\head{At the control desk}, each followed by \code{my.family}} \\\midrule
+\code{mesh-controller check} … \code{-{}-probe} & Is the file right, is everyone reached? \\
+\code{mesh-controller plan} & What would change? \\
+\code{mesh-controller deploy} & Do it \\
+\code{mesh-controller status} & Does it run, do they answer? \\
+\code{mesh-controller snapshot} & What does not fit? \\
+\code{mesh-controller web}, \code{tui} & Watch all of it \\
+\code{mesh-controller history} … \code{-{}-since 2h} & What changed in the last two hours, while \code{web} or \code{tui} was open? \\\midrule
+\multicolumn{2}{@{}l}{\head{At one computer}, with \code{sudo}} \\\midrule
+\code{mesh-node-cli status} & How is this computer connected? \\
+\code{mesh-node-cli ping} & Who answers? \\
+\code{mesh-node-cli speed} & How fast is it now? \\
+\code{mesh-node-cli retry} & Try again now \\
+\code{mesh-node-cli history} & Which settings were there? \\\bottomrule
+\end{tabularx}
+
+\vfill
+{\footnotesize\color{grey}\raggedright The reference manual says the rest:\\\web{github.com/congzhangzh/mesh-release-kit/blob/main/mesh-controller/docs/MANUAL.md}\par\smallskip
+This manual belongs to version \version{} of mesh-release-kit and was checked against it on Linux. Like the programs, it is under the GPL, version 2 or later. Its source is in the folder \code{manual} of the project.\par}
+\end{document}

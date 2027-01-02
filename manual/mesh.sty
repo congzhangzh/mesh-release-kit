@@ -1,0 +1,102 @@
+% mesh.sty: the look of the manual, one for all languages. A5, LuaLaTeX only.   \usepackage[lang=en]{mesh}
+\NeedsTeXFormat{LaTeX2e}\ProvidesPackage{mesh}[2027/01/02 the manual of mesh-release-kit]
+\RequirePackage{kvoptions}\SetupKeyvalOptions{family=mesh,prefix=mesh@}\DeclareStringOption[en]{lang}\ProcessKeyvalOptions*
+% nothing about the computer that sets the booklet goes into the file
+\pdfvariable suppressoptionalinfo \numexpr 1+2+4+8+16+32+64+128+256+512\relax
+\RequirePackage[a5paper,left=15mm,right=15mm,top=19mm,bottom=18mm,headsep=6mm,footskip=9mm]{geometry}
+\RequirePackage{fontspec,xcolor,tabularx,booktabs,array,enumitem,fancyvrb,adjustbox,etoolbox,needspace,ragged2e}
+\RequirePackage[most]{tcolorbox}
+\RequirePackage{tikz}\usetikzlibrary{arrows.meta,calc,backgrounds,fit}
+\definecolor{ink}{HTML}{1B2A2E}\definecolor{deep}{HTML}{0E5A55}\definecolor{night}{HTML}{0B2F33}\definecolor{soft}{HTML}{EDF4F2}
+\definecolor{warm}{HTML}{A85413}\definecolor{warmsoft}{HTML}{FBF2E8}\definecolor{line}{HTML}{9DB8B3}\definecolor{grey}{HTML}{5F7174}
+\color{ink}
+
+% ---- typefaces and languages
+\setmainfont{TeX Gyre Pagella}[Numbers=Lining]\setsansfont{TeX Gyre Heros}[Scale=.95]\setmonofont{DejaVu Sans Mono}[Scale=.81]
+\def\mesh@fr{fr}\def\mesh@ja{ja}\def\mesh@hans{zh-Hans}\def\mesh@hant{zh-Hant}\edef\mesh@now{\mesh@lang}\def\mesh@face{}
+\ifx\mesh@now\mesh@ja\def\mesh@face{JP}\fi\ifx\mesh@now\mesh@hans\def\mesh@face{SC}\fi\ifx\mesh@now\mesh@hant\def\mesh@face{TC}\fi
+\providecommand\NoAutoSpacing{}
+\ifx\mesh@face\@empty
+  \ifx\mesh@now\mesh@fr\RequirePackage[french]{babel}\frenchsetup{StandardLists=true}\else\RequirePackage[english]{babel}\fi
+  \setlength{\parindent}{0pt}\setlength{\parskip}{5pt plus 1pt}\linespread{1.06}\let\mesh@gap\relax
+\else
+  \RequirePackage[match]{luatexja-fontspec}
+  % in Taiwan a comma stands in the middle of its square and keeps all of it; the usual metrics would cut it in half
+  \def\mesh@jfm{ujis}\ifx\mesh@now\mesh@hans\def\mesh@jfm{quanjiao}\fi\ifx\mesh@now\mesh@hant\def\mesh@jfm{mono}\fi
+  \setmainjfont{Noto Serif CJK \mesh@face}[BoldFont=Noto Sans CJK \mesh@face\space Bold,Scale=.90,YokoFeatures={JFM=\mesh@jfm}]
+  \setsansjfont{Noto Sans CJK \mesh@face}[BoldFont=* Bold,Scale=.90,YokoFeatures={JFM=\mesh@jfm}]\setmonojfont{Noto Sans CJK \mesh@face}[Scale=.80,YokoFeatures={JFM=\mesh@jfm}]
+  \ltjsetparameter{jacharrange={-2,-3,-8}}
+  \setlength{\parindent}{0pt}\setlength{\parskip}{5.5pt plus 1pt}\linespread{1.22}
+\fi
+\RequirePackage{microtype}\emergencystretch=3em\raggedbottom\clubpenalty=9000\widowpenalty=9000
+\newcommand\code[1]{{\ttfamily\NoAutoSpacing\hyphenchar\font=-1 #1}}
+\newcommand\name[1]{{\sffamily\bfseries #1}}
+
+% ---- links, head and foot
+\RequirePackage[unicode,hidelinks,bookmarksnumbered,bookmarksopen]{hyperref}\RequirePackage{xurl}\urlstyle{same}
+\pdfstringdefDisableCommands{\def\\{ }}
+\newcommand\web[1]{\href{https://#1}{\nolinkurl{#1}}}
+\hypersetup{pdfcreator={},pdfproducer={},pdfauthor={},pdfpagemode=UseOutlines,pdfdisplaydoctitle=true,colorlinks=true,linkcolor=deep,urlcolor=deep}
+\RequirePackage[automark,headsepline=.4pt]{scrlayer-scrpage}\clearpairofpagestyles
+\setkomafont{pageheadfoot}{\normalfont\sffamily\footnotesize\color{grey}}\setkomafont{pagenumber}{\normalfont\sffamily\footnotesize\color{ink}}
+\setkomafont{headsepline}{\color{line}}
+\newcommand\mesh@title{}\ihead{\mesh@title}\ohead{\leftfirstmark}\ofoot[\pagemark]{\pagemark}\ifoot[\version]{\version}
+\renewcommand\chaptermark[1]{\markboth{#1}{#1}}
+
+% ---- headings
+\setkomafont{disposition}{\normalfont\sffamily\bfseries\color{deep}}\setkomafont{chapter}{\fontsize{19}{24}\selectfont}
+\setkomafont{section}{\fontsize{11.5}{15}\selectfont}
+\renewcommand\chapterpagestyle{scrheadings}\setcounter{secnumdepth}{0}\setcounter{tocdepth}{1}
+\RedeclareSectionCommand[beforeskip=0pt,afterskip=5mm]{chapter}
+\RedeclareSectionCommand[beforeskip=10pt plus 3pt,afterskip=2pt]{section}
+\renewcommand\chapterlinesformat[3]{\parbox[t]{\linewidth}{\raggedright #2#3\par{\fontsize{5}{9}\selectfont\color{warm}\rule{14mm}{1.4pt}\par}}}
+\renewcommand\chapterformat{\textcolor{warm}{\thechapter}\enskip}
+\pretocmd{\section}{\Needspace{7\baselineskip}}{}{\PackageError{mesh}{section}{}}
+\newcommand\following[1]{\par\vspace{11mm}\let\mesh@clear\clearpage\let\clearpage\relax\chapter{#1}\let\clearpage\mesh@clear}% a short chapter on the page of the one before
+\newcommand\inside[1]{\chapter*{#1}\markboth{#1}{#1}\pdfbookmark[0]{#1}{inside}{\parskip=0pt\hypersetup{linkcolor=ink}\@starttoc{toc}}}
+\DeclareTOCStyleEntry[beforeskip=5pt plus 1pt,entryformat=\sffamily\bfseries\color{deep},pagenumberformat=\sffamily\bfseries\color{deep},linefill=\hfill,numwidth=1.5em]{tocline}{chapter}
+\DeclareTOCStyleEntry[beforeskip=0pt,indent=1.5em,entryformat=\small,pagenumberformat=\sffamily\footnotesize\color{grey},linefill=\hfill]{tocline}{section}
+
+% ---- pieces of the text
+\setlist{itemsep=2pt,parsep=1pt,topsep=3pt,leftmargin=1.5em}\setlist[itemize,1]{label={\color{deep}\textbullet}}
+\setlist[enumerate,1]{label={\sffamily\bfseries\color{deep}\arabic*}}
+\renewcommand\arraystretch{1.28}\newcolumntype{L}{>{\raggedright\arraybackslash}X}\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\AtBeginEnvironment{tabularx}{\footnotesize\setlength{\tabcolsep}{4pt}\linespread{1}\selectfont}
+\newcommand\head[1]{{\sffamily\bfseries #1}}
+\fvset{frame=leftline,framerule=1.4pt,rulecolor=\color{deep},framesep=7pt,fontsize=\normalsize,baselinestretch=1}
+\DefineVerbatimEnvironment{cmd}{Verbatim}{}
+\newcommand\shown[1]{\VerbatimInput[fontsize=\footnotesize,samepage=true]{shown/#1.txt}}% the same in every language
+\newtcolorbox{keep}[1]{colback=soft,colframe=deep,coltitle=white,fonttitle=\sffamily\bfseries\small,title={#1},boxrule=.5pt,arc=1.5pt,left=7pt,right=7pt,top=5pt,bottom=5pt,before skip=7pt,after skip=7pt,fontupper=\small}
+\newtcolorbox{care}[1]{colback=warmsoft,colframe=warm,coltitle=white,fonttitle=\sffamily\bfseries\small,title={#1},boxrule=.5pt,arc=1.5pt,left=7pt,right=7pt,top=5pt,bottom=5pt,before skip=7pt,after skip=7pt,fontupper=\small}
+
+% ---- the one picture: five computers, and the ways between them
+\tikzset{pc/.style={draw=deep,fill=white,rounded corners=1.5pt,minimum width=13mm,minimum height=7mm,font=\ttfamily\small,text=ink},
+  place/.style={draw=line,fill=soft,rounded corners=3pt,inner sep=3.2mm},placename/.style={font=\sffamily\scriptsize\bfseries,text=deep},
+  straight/.style={draw=deep,line width=1.1pt},over/.style={draw=warm,line width=1pt,dash pattern=on 3pt off 2pt}}
+% 1 internet, 2 home, 3 cafe, 4 office, 5 direct, 6 over the server
+\newcommand\drawMesh[6]{\begin{center}\begin{adjustbox}{max width=\linewidth}\begin{tikzpicture}[x=1cm,y=1cm]
+  \node[pc](s)at(5.4,3.1){server};\node[pc](d)at(.2,0){desk};\node[pc](n)at(2.1,0){nas};\node[pc](l)at(5.4,0){laptop};\node[pc](o)at(8.7,0){office};
+  \begin{scope}[on background layer]
+    \node[place,fit=(s)](ps){};\node[place,fit=(d)(n)](ph){};\node[place,fit=(l)](pc){};\node[place,fit=(o)](po){};\end{scope}
+  \node[placename,above=.4mm]at(ps.north){#1};\node[placename,anchor=north west]at(ph.south west){#2};\node[placename,below=.4mm]at(pc.south){#3};\node[placename,below=.4mm]at(po.south){#4};
+  \draw[straight](d)--(n)(d.north)to[bend left=14](s.west)(n.north)--(s.south west)(l)--(s)(o.north)to[bend right=14](s.east);
+  \draw[straight](d.south east)to[bend right=33](l.south west);
+  \draw[over](l.north east)..controls(6.35,2.2)and(6.75,2.2)..(o.north west);
+  \draw[straight](1.6,-1.95)--++(.8,0)node[right,font=\sffamily\footnotesize]{#5};\draw[over](5.3,-1.95)--++(.8,0)node[right,font=\sffamily\footnotesize]{#6};
+\end{tikzpicture}\end{adjustbox}\end{center}}
+
+% ---- 1 title, 2 "the user manual", 3 one line, 4 "Version"
+\newcommand\cover[4]{\renewcommand\mesh@title{#2}\hypersetup{pdftitle={#1: #2}}\begin{titlepage}\pdfbookmark[0]{#1}{cover}\null
+  \begin{tikzpicture}[remember picture,overlay,shift={(current page.south west)},x=1mm,y=1mm]
+    \shade[top color=night,bottom color=deep](0,0)rectangle(148,210);
+    \coordinate(a)at(36,121);\coordinate(b)at(68,145);\coordinate(c)at(112,132);\coordinate(d)at(94,98);\coordinate(e)at(50,90);\coordinate(f)at(130,104);
+    \foreach\x/\y in{a/b,b/c,a/e,e/d,b/d,a/d,c/d,b/e}\draw[white,opacity=.55,line width=1pt](\x)--(\y);
+    \foreach\x/\y in{c/f,d/f}\draw[warmsoft,opacity=.8,line width=1pt,dash pattern=on 4pt off 3pt](\x)--(\y);
+    \foreach\p/\r in{a/4.2,b/5.4,c/4.2,d/4.8,e/3.6,f/3.6}{\fill[deep](\p)circle(\r);\draw[white,line width=1.3pt](\p)circle(\r);\fill[white](\p)circle(1.3);}
+    \node[anchor=north west,inner sep=0,text=white,text width=118mm,align=flush left,font=\sffamily\bfseries\fontsize{27}{34}\selectfont](t)at(16,193){#1};
+    \node[anchor=north west,inner sep=0,text=white,font=\sffamily\LARGE](m)at(16,68){#2};
+    \node[anchor=north west,inner sep=0,text=white!88!deep,text width=112mm,align=flush left,font=\sffamily\large]at([yshift=-5mm]m.south west){#3};
+    \node[anchor=west,inner sep=0,text=white!80!deep,font=\sffamily\footnotesize]at(16,16){mesh-controller\enspace·\enspace mesh-node\enspace·\enspace mesh-tinc};
+    \node[anchor=east,inner sep=0,text=white!80!deep,font=\sffamily\footnotesize]at(132,16){#4 \version};
+  \end{tikzpicture}\end{titlepage}}
+\AtBeginDocument{\providecommand\version{draft}}

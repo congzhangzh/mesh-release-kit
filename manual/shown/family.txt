@@ -1,0 +1,11 @@
+net     = my
+first   = server
+ipv4    = 10.213.0.0/16
+ipv6    = fd00:db8:1::/64
+port    = 655
+cipher  = aes-256-gcm
+dist    = latest
+
+# name   id  ssh            address        udp
+server   1   root@server    203.0.113.10   on
+laptop   2   admin@laptop   -              auto

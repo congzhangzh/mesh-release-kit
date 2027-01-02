@@ -70,6 +70,23 @@ jobs:
           path: wheels/
           if-no-files-found: error
 
+  manual:
+    name: The user manual, five languages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set the booklets, and check them
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' mesh-node/src/mesh_node/__init__.py)
+          manual/make.sh "$version" booklets
+          ls -l booklets
+      - uses: actions/upload-artifact@v7
+        with:
+          name: manual
+          path: booklets/
+          if-no-files-found: error
+
   systems:
     name: ${{ matrix.system }}${{ matrix.changes && ' (changes every day, only reports)' || '' }}
     needs: packages

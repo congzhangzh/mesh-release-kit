@@ -1,0 +1,261 @@
+\documentclass[10pt,oneside]{scrreprt}
+\usepackage[lang=fr]{mesh}
+\begin{document}
+\cover{Vos ordinateurs,\\un seul réseau}{Le manuel d’utilisation}{Un réseau maillé léger et rapide : chacun de vos ordinateurs joint tous les autres, où qu’il soit.}{Version}
+\inside{Sommaire}
+
+\chapter{De quoi il s’agit}
+Vous avez un ordinateur à la maison, un portable dans votre sac, peut-être un petit serveur loué. Chacun se trouve dans son propre réseau, et le plus souvent ils ne peuvent pas se joindre. Un réseau maillé change cela : chaque ordinateur reçoit une adresse de plus, qui reste la même où qu’il aille, et tous les autres le joignent à cette adresse.
+
+\drawMesh{Internet}{à la maison}{au café}{au bureau}{direct}{par le serveur}
+
+Le réseau cherche lui-même le chemin le plus court. À la maison, deux ordinateurs se parlent directement et rien ne sort de chez vous. Par Internet, ils se parlent aussi directement quand leurs réseaux le permettent. Sinon, un autre de vos ordinateurs transmet les données, toujours scellées.
+
+\begin{keep}{En bref}
+\begin{itemize}
+\item Vous décrivez vos ordinateurs dans un petit fichier.
+\item Une commande montre ce qui changerait, une autre le fait.
+\item Ensuite, \code{ssh} vers votre portable marche de partout, et tout le reste aussi.
+\item Le réseau ne transporte que ce que vos ordinateurs s’envoient. Votre accès à Internet reste comme avant.
+\end{itemize}
+\end{keep}
+
+\section{Trois programmes}
+\begin{tabularx}{\linewidth}{@{}P{29mm}LP{31mm}@{}}\toprule
+\head{Programme} & \head{À quoi il sert} & \head{Où il va} \\\midrule
+\code{mesh-controller} & Le pupitre : il installe tous les ordinateurs et surveille chaque liaison & Un ordinateur, là où vous tapez \\
+\code{mesh-node} & Votre poste sur un ordinateur : qui est connecté, comment, à quelle vitesse & Sur chacun, si vous voulez \\
+\code{mesh-tinc} & Le moteur qui transporte les données & mesh-controller le met sur chaque ordinateur \\\bottomrule
+\end{tabularx}
+
+Le réseau n’a pas besoin du pupitre pour marcher. Vous pouvez éteindre cet ordinateur, tous les autres continuent.
+
+\section{Cinq mots}
+\begin{tabularx}{\linewidth}{@{}P{29mm}L@{}}\toprule
+\head{Famille} & Tous les ordinateurs d’un réseau, et le fichier qui les décrit \\
+\head{Premier ordinateur} & Celui que les autres appellent d’abord. Il lui faut une adresse joignable depuis Internet \\
+\head{Direct} & Deux ordinateurs se parlent sans un troisième entre eux \\
+\head{Par le serveur} & Un de vos ordinateurs, ici \code{server}, transmet les données \\
+\head{UDP, TCP} & Deux façons d’envoyer des données. UDP est ici la plus rapide ; là où un réseau la bloque, on passe en TCP \\\bottomrule
+\end{tabularx}
+
+\chapter{Regarder d’abord}
+Vous pouvez voir un réseau entier avant d’installer quoi que ce soit. Une commande démarre cinq ordinateurs fictifs dans un conteneur, puis les enlève. Il vous faut Linux, git, et podman ou docker.
+
+\begin{cmd}
+git clone https://github.com/congzhangzh/mesh-release-kit
+cd mesh-release-kit
+CONTAINER_TOOL=podman ./simulate.sh
+\end{cmd}
+
+Cela prend environ une minute. Les cinq sont ceux du dessin des premières pages : un serveur sur Internet, \code{desk} et \code{nas} à la maison, un portable au café, et un bureau qui ne laisse pas sortir l’UDP. Trois scènes suivent : ils se trouvent ; le portable rentre à la maison ; le routeur de la maison ne laisse plus sortir l’UDP vers Internet.
+
+Voici comment le portable a joint les autres lors d’un essai :
+
+\begin{tabularx}{\linewidth}{@{}P{21mm}LLLL@{}}\toprule
+\head{Le portable} & \code{server} & \code{desk} & \code{nas} & \code{office} \\\midrule
+au café & direct, UDP, 20~ms & direct, UDP, 20~ms & par le serveur, 40~ms & par le serveur, 40~ms \\
+à la maison & direct, UDP, 20~ms & direct, UDP, 0~ms & direct, UDP, 0~ms & par le serveur, 41~ms \\
+à la maison, sans UDP vers l’extérieur & direct, TCP, 20~ms & direct, UDP, 0~ms & direct, UDP, 0~ms & par le serveur, 40~ms \\\bottomrule
+\end{tabularx}
+
+Entre-temps, personne n’a rien eu à faire. Après le déplacement, le portable n’a plus entendu le serveur pendant une seconde environ ; après le blocage de l’UDP, pendant 14 secondes environ.
+
+Pour rester parmi les cinq et essayer vous-même, ajoutez \code{-{}-shell}. \code{on laptop ping desk} marche alors, et \code{exit} enlève tout.
+
+\begin{care}{Avec docker, réfléchissez un instant}
+Le conteneur crée ses propres réseaux. Avec docker, les droits nécessaires reviennent presque à être root sur votre ordinateur. Avec podman, lancé par votre utilisateur normal, il ne peut jamais faire plus que vous. C’est pourquoi la ligne ci-dessus nomme podman.
+\end{care}
+
+\chapter{Relier vos ordinateurs}
+Ce chapitre relie deux ordinateurs sous Linux, \code{server} et \code{laptop}. Pour en relier davantage, il suffit d’ajouter des lignes au même fichier.
+
+\section{Ce qu’il vous faut}
+\begin{itemize}
+\item \head{Un ordinateur joignable depuis Internet} sur le port 655, en UDP et en TCP : un serveur loué, ou un port redirigé par votre routeur à la maison.
+\item \head{ssh vers chaque ordinateur}, en root ou avec un utilisateur qui a \code{sudo} sans mot de passe, depuis l’endroit où vous tapez.
+\item Sur chacun : \code{ip}, \code{ping} et \code{tar}. Presque tous les Linux les ont.
+\item Là où vous tapez : Python 3.9 ou plus récent, et \code{uv}. Avec \code{pipx install} au lieu de \code{uv tool install}, cela marche aussi.
+\end{itemize}
+
+\section{Installer le pupitre}
+\begin{cmd}
+uv tool install mesh-controller
+uv tool install mesh-tinc
+mesh-tinc unpack
+\end{cmd}
+La dernière ligne met le moteur là où le pupitre le cherche. Elle ne démarre rien. Le paquet est fait pour Linux sur x86\_64 ; pour un autre processeur, le manuel de référence montre comment le construire.
+
+\section{Décrire la famille}
+Écrivez ce fichier, avec vos propres noms et adresses, et appelez-le \code{my.family} :
+\shown{family}
+
+Au-dessus de la ligne vide se trouvent les réglages de tout le réseau. Vous pouvez tous les garder ; seul \code{first} doit être le nom de votre premier ordinateur. Laissez les espaces autour de chaque \code{=}. En dessous, une ligne par ordinateur :
+
+\begin{tabularx}{\linewidth}{@{}P{17mm}L@{}}\toprule
+\code{name} & Des lettres, des chiffres et \code{\_}. Ne renommez pas un ordinateur plus tard : il deviendrait un nouvel ordinateur \\
+\code{id} & Un numéro à lui. Il donne l’adresse : 2 devient \code{10.213.0.2}. Ne le donnez jamais à un autre par la suite \\
+\code{ssh} & Comment le pupitre se connecte \\
+\code{address} & Où les autres le joignent de l’extérieur. Un \code{-} veut dire : nulle part, il appelle lui-même les autres \\
+\code{udp} & \code{on} ou \code{auto} : UDP là où il passe. \code{off} : jamais \\\bottomrule
+\end{tabularx}
+
+Si vos réseaux utilisent déjà \code{10.213.…}, choisissez une autre plage pour \code{ipv4}.
+
+\section{Regarder, puis agir}
+Les deux premières commandes ne changent rien :
+\begin{cmd}
+mesh-controller check my.family --probe
+mesh-controller plan my.family
+\end{cmd}
+\code{check} vous dit si le fichier est juste et si chaque ordinateur est joint. \code{plan} dit ce qui serait fait sur chacun, à peu près ainsi :
+\shown{plan}
+Si c’est bien ce que vous voulez, lancez-le et regardez le résultat :
+\begin{cmd}
+mesh-controller deploy my.family
+mesh-controller status my.family
+\end{cmd}
+\shown{status}
+
+Chaque ordinateur crée sa propre clé privée, et cette clé ne le quitte jamais. Si vous lancez \code{deploy} une seconde fois, il trouve tout à jour et ne change rien.
+
+\section{S’en servir}
+Sur le portable, où qu’il soit :
+\begin{cmd}
+ping 10.213.0.1
+ssh root@10.213.0.1
+\end{cmd}
+Dans l’autre sens, c’est pareil avec \code{10.213.0.2}, et avec tout ce qui accepte une adresse : des fichiers, un bureau à distance, vos propres pages web.
+
+Si rien ne répond, allez au chapitre \ref{wrong}.
+
+\chapter{Tous les jours}
+La plupart du temps, il n’y a rien à faire. Le réseau démarre avec l’ordinateur, le suit d’un réseau à l’autre et cherche lui-même un meilleur chemin.
+
+\section{Sur un ordinateur}
+\code{mesh-node} montre comment cet ordinateur est connecté. Il existe une petite fenêtre, \code{mesh-node}, et la même chose en ligne de commande, \code{mesh-node-cli} :
+\begin{cmd}
+uv tool install mesh-node
+sudo "$(command -v mesh-node-cli)" status
+\end{cmd}
+\shown{node}
+Il faut \code{sudo}, car la clé privée se trouve dans le même dossier que les réglages. Sous \code{path now}, vous voyez le chemin utilisé en ce moment : \code{udp6} et \code{udp4} sont l’UDP sur IPv6 ou IPv4, \code{tcp6} et \code{tcp4} le TCP, et \code{via server} veut dire par le serveur. Un \code{-} sous \code{delay} n’est pas une panne : le délai n’a simplement pas été mesuré. Utilisez alors \code{ping}.
+
+\begin{tabularx}{\linewidth}{@{}P{41mm}L@{}}\toprule
+\head{Après \code{mesh-node-cli}} & \head{Ce que cela fait} \\\midrule
+\code{ping laptop} & Répond-il, et en combien de temps ? Sans nom : tous \\
+\code{speed} & Ce qui passe en ce moment, pour chaque ordinateur, jusqu’à Ctrl-C \\
+\code{retry} & Essayer maintenant les connexions qui manquent. Celles qui marchent restent \\
+\code{disconnect my}, \code{connect my} & Quitter le réseau, même après un redémarrage, et y revenir \\
+\code{history}, \code{diff}, \code{restore} & Chaque changement garde le réglage d’avant : le voir, comparer, y revenir \\
+\code{log -{}-export} \textit{fichier} & L’état et les derniers messages dans un seul texte, pour demander de l’aide. Vos adresses y sont \\\bottomrule
+\end{tabularx}
+
+\section{Tous à la fois}
+Là où se trouve le pupitre :
+\begin{cmd}
+mesh-controller web my.family
+\end{cmd}
+Ouvrez ensuite \url{http://127.0.0.1:8790/} dans votre navigateur. La page dessine chaque ordinateur et chaque liaison, avec le temps que prend chaque chemin. Dans un terminal, \code{mesh-controller tui my.family} montre la même chose en tableaux ; \code{q} le ferme. Regarder ne change jamais rien.
+
+\section{Ajouter un ordinateur}
+Ajoutez une ligne avec un nouveau nom et un nouveau numéro, puis \code{plan} et \code{deploy} comme avant. Les autres ordinateurs apprennent la nouvelle clé et redémarrent le réseau un court instant.
+
+Donnez \head{une adresse à un deuxième ordinateur} dès que possible. S’il n’y en a qu’un, les autres ne se joignent plus pendant qu’il est éteint, sauf s’ils ont déjà trouvé un chemin direct.
+
+\section{Retirer un ordinateur}
+\label{out}Supprimez sa ligne et lancez \code{deploy} pour toute la famille. Tous les autres oublient sa clé. L’ordinateur lui-même continue d’essayer : arrêtez-y aussi le réseau, comme le montre le chapitre \ref{away}.
+
+\begin{care}{Un ordinateur perdu ou volé}
+Supprimez sa ligne et lancez aussitôt \code{deploy} \head{vers tous les autres}. Il n’existe pas de liste de clés bloquées : un ordinateur éteint à ce moment-là connaît encore l’ancienne clé et la laisserait entrer. Recommencez quand il est de retour.
+\end{care}
+
+\chapter{Quand quelque chose ne va pas}
+\label{wrong}Regardez dans cet ordre ; la plupart des pannes se voient aux deux premières étapes.
+\begin{enumerate}
+\item \code{mesh-controller status my.family} : le réseau tourne-t-il sur chaque ordinateur, et se répondent-ils ?
+\item \code{mesh-controller snapshot my.family} : qu’est-ce qui ne va pas, vu de chaque ordinateur ? À la fin viennent les constats en clair, ou \code{no findings}.
+\item Sur l’ordinateur lui-même : \code{sudo journalctl -u tfam-my -n 50} montre les derniers messages du moteur.
+\end{enumerate}
+
+\begin{tabularx}{\linewidth}{@{}P{35mm}L@{}}\toprule
+\head{Ce que vous voyez} & \head{Ce que c’est le plus souvent, et le remède} \\\midrule
+\code{collect-failed} & Le pupitre ne peut pas se connecter. Essayez le même \code{ssh} à la main, et là-bas \code{sudo -n true} \\
+Personne ne joint personne & Le premier ordinateur est éteint, ou le port 655 est fermé : ouvrez-le en UDP \head{et} en TCP, dans son pare-feu et chez votre hébergeur \\
+Toujours TCP, jamais UDP & Un réseau entre les deux bloque l’UDP. Cela marche, mais plus lentement. Ouvrez l’UDP 655 sur l’ordinateur qui a l’adresse \\
+Toujours \code{over server} & Aucun des deux réseaux ne laisse entrer l’autre directement. C’est normal entre deux réseaux stricts. Une adresse pour l’un des deux rend le chemin direct \\
+Lent & \code{mesh-controller tui my.family} montre le chemin et son temps. Par le serveur, les deux parties du trajet comptent, et la ligne du serveur aussi \\
+\code{no permission to look} & Mettez \code{sudo} devant, comme au chapitre précédent \\
+Un ordinateur n’arrive jamais & Il utilise le tinc d’origine, incompatible avec celui-ci, ou sa clé a changé. Relancez \code{deploy} pour toute la famille \\\bottomrule
+\end{tabularx}
+
+\section{Après un changement malheureux}
+Dans le fichier de la famille : remettez l’ancienne ligne et lancez \code{deploy}. Avec \code{mesh-node} : \code{history} donne la liste des versions, \code{diff} en montre une, \code{restore} la remet en place, après vous avoir demandé deux fois.
+
+Questions et pannes : \web{github.com/congzhangzh/mesh-release-kit/issues}. Retirez vos adresses de ce que vous envoyez ; tout le monde peut le lire.
+
+\chapter{Ce qui est sûr, et ce qui ne l’est pas}
+\begin{itemize}
+\item \head{Personne en chemin ne peut lire vos données.} Elles sont chiffrées d’un bout à l’autre. L’ordinateur qui les transmet ne peut pas les lire non plus ; il voit qui parle à qui, et combien.
+\item \head{Les clés privées restent là où elles ont été créées.} Le pupitre ne recueille que la moitié publique.
+\item \head{Votre accès à Internet reste comme avant.} Le réseau ne crée aucune règle de pare-feu et ne change pas votre chemin vers Internet.
+\end{itemize}
+
+Et voici ce qui dépend de vous :
+\begin{itemize}
+\item \head{À l’intérieur, chacun joint chacun.} Un service qui écoute sur toutes les adresses d’un ordinateur est maintenant joignable depuis tous vos ordinateurs. N’y laissez entrer que ceux en qui vous avez confiance, et gardez vos mots de passe.
+\item \head{Chaque ordinateur connaît les adresses Internet des autres.}
+\item \head{Protégez le pupitre.} Qui le tient, avec ses clés ssh, tient tous vos ordinateurs. Gardez aussi le fichier de la famille pour vous : il contient toutes les adresses.
+\item \head{La page web est réservée à cet ordinateur.} Elle ne demande pas de mot de passe. Depuis un autre ordinateur, passez par ssh :
+\end{itemize}
+\begin{cmd}
+ssh -L 8790:127.0.0.1:8790 you@control-desk
+\end{cmd}
+
+\begin{care}{Avant de compter dessus}
+C’est le projet de loisir d’une seule personne, sans promesse d’assistance. Le moteur est une version modifiée de tinc 1.1, et personne d’autre que l’auteur n’a examiné la sécurité de ces modifications. Linux est le plus testé ; macOS et Windows peuvent participer, à titre d’essai.
+\end{care}
+
+\chapter{Avec un agent d’IA}
+Un agent d’IA qui travaille pour vous utilise le réseau comme vous : il joint chaque ordinateur par un simple \code{ssh} et peut lire l’état sous forme de données.
+\begin{cmd}
+mesh-controller snapshot my.family --json
+mesh-node-cli status --json
+\end{cmd}
+Laissez-le lancer \code{check}, \code{plan}, \code{status} et \code{snapshot} à sa guise : ils ne changent rien. Gardez \code{deploy} pour vous : demandez la ligne modifiée du fichier de la famille et la sortie de \code{plan}, lisez les deux, puis dites oui.
+
+Une bonne première question : « Pourquoi mon portable ne joint-il le bureau que par le serveur ? »
+
+\following{Tout enlever}
+\label{away}Sur chaque ordinateur, en root :
+\shown{remove}
+La première ligne arrête le réseau, aussi pour le prochain démarrage. La deuxième enlève ses réglages et sa clé, la troisième les programmes ; omettez la troisième si un autre de vos réseaux les utilise.
+
+Là où vous tapez :
+\begin{cmd}
+uv tool uninstall mesh-controller mesh-tinc mesh-node
+\end{cmd}
+Votre fichier de la famille reste, tout comme le dossier \code{\textasciitilde/.local/share/mesh-controller}, avec le moteur, les clés publiques et les journaux, jusqu’à ce que vous le supprimiez.
+
+\chapter{Tout sur une page}
+\begin{tabularx}{\linewidth}{@{}P{62mm}L@{}}\toprule
+\multicolumn{2}{@{}l}{\head{Au pupitre}, chacune suivie de \code{my.family}} \\\midrule
+\code{mesh-controller check} … \code{-{}-probe} & Le fichier est-il juste, chacun est-il joint ? \\
+\code{mesh-controller plan} & Qu’est-ce qui changerait ? \\
+\code{mesh-controller deploy} & Le faire \\
+\code{mesh-controller status} & Est-ce que tout tourne et répond ? \\
+\code{mesh-controller snapshot} & Qu’est-ce qui ne va pas ? \\
+\code{mesh-controller web}, \code{tui} & Tout surveiller \\
+\code{mesh-controller history} … \code{-{}-since 2h} & Les changements des deux dernières heures, tant que \code{web} ou \code{tui} était ouvert \\\midrule
+\multicolumn{2}{@{}l}{\head{Sur un ordinateur}, avec \code{sudo}} \\\midrule
+\code{mesh-node-cli status} & Comment cet ordinateur est-il connecté ? \\
+\code{mesh-node-cli ping} & Qui répond ? \\
+\code{mesh-node-cli speed} & À quelle vitesse en ce moment ? \\
+\code{mesh-node-cli retry} & Réessayer maintenant \\
+\code{mesh-node-cli history} & Quels étaient les réglages d’avant ? \\\bottomrule
+\end{tabularx}
+
+\vfill
+{\footnotesize\color{grey}\raggedright Le manuel de référence, en anglais, dit le reste :\\\web{github.com/congzhangzh/mesh-release-kit/blob/main/mesh-controller/docs/MANUAL.md}\par\smallskip
+Ce manuel correspond à la version \version{} de mesh-release-kit et a été vérifié avec elle sous Linux. Comme les programmes, il est sous GPL, version 2 ou ultérieure. Sa source est dans le dossier \code{manual} du projet.\par}
+\end{document}

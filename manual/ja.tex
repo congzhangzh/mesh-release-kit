@@ -1,0 +1,261 @@
+\documentclass[10pt,oneside]{scrreprt}
+\usepackage[lang=ja]{mesh}
+\begin{document}
+\cover{あなたのコンピューターを\\ひとつのネットワークに}{ユーザーマニュアル}{軽くて速いメッシュ。どこにあっても、あなたのコンピューターどうしがつながります。}{バージョン}
+\inside{目次}
+
+\chapter{これは何か}
+家にはパソコン、かばんにはノートパソコン、もしかすると借りている小さなサーバーもある。それぞれが別のネットワークの中にいるので、たいていは互いに届きません。メッシュはこれを変えます。どのコンピューターもアドレスをもう一つ持ち、そのアドレスは、どこへ移っても変わりません。ほかのコンピューターは、いつもそのアドレスで届きます。
+
+\drawMesh{インターネット}{家}{カフェ}{職場}{直接}{サーバー経由}
+
+いちばん短い道は、メッシュが自分で探します。家の中では二台が直接話し、データは家の外へ出ません。インターネット越しでも、双方のネットワークが許せば直接話します。許さないときは、あなた自身の別のコンピューターが、封をしたままのデータを渡します。
+
+\begin{keep}{要点}
+\begin{itemize}
+\item コンピューターを、小さなファイル一つに書きます。
+\item 一つのコマンドで何が変わるかを確かめ、次のコマンドで実行します。
+\item その後は、どこからでもノートパソコンに \code{ssh} でき、ほかの通信も同じように届きます。
+\item メッシュが運ぶのは、あなたのコンピューターどうしのデータだけです。インターネットへの道は元のままです。
+\end{itemize}
+\end{keep}
+
+\section{三つのプログラム}
+\begin{tabularx}{\linewidth}{@{}P{29mm}LP{31mm}@{}}\toprule
+\head{プログラム} & \head{役目} & \head{入れる場所} \\\midrule
+\code{mesh-controller} & 操作台。すべてのコンピューターを設定し、つながりを見守ります & コマンドを打つ一台 \\
+\code{mesh-node} & 一台ごとの窓口。だれと、どの道で、どれだけ速くつながっているか & 使いたいコンピューター \\
+\code{mesh-tinc} & データを運ぶエンジン & mesh-controller が全部のコンピューターに入れます \\\bottomrule
+\end{tabularx}
+
+メッシュは操作台がなくても動きます。その一台の電源を切っても、ほかはそのまま続きます。
+
+\section{五つの言葉}
+\begin{tabularx}{\linewidth}{@{}P{29mm}L@{}}\toprule
+\head{ファミリー} & 一つのメッシュに入るコンピューター全部と、それを書いたファイル \\
+\head{最初の一台} & ほかのコンピューターが最初に呼ぶ相手。インターネットから届くアドレスが必要です \\
+\head{直接} & 間にだれも入らず、二台だけで話すこと \\
+\head{サーバー経由} & あなたの一台（ここでは \code{server}）がデータを渡すこと \\
+\head{UDP と TCP} & データの送り方二つ。ここでは UDP のほうが速く、ネットワークが UDP を止めるときは TCP を使います \\\bottomrule
+\end{tabularx}
+
+\chapter{まず見てみる}
+何も入れずに、メッシュ全体を見ることができます。コマンド一つで、コンテナの中に仮のコンピューターが五台動き、終わると消えます。必要なのは Linux、git、そして podman か docker です。
+
+\begin{cmd}
+git clone https://github.com/congzhangzh/mesh-release-kit
+cd mesh-release-kit
+CONTAINER_TOOL=podman ./simulate.sh
+\end{cmd}
+
+一分ほどかかります。五台は最初の図と同じです。インターネット上のサーバー、家の \code{desk} と \code{nas}、カフェのノートパソコン、そして UDP を外へ出さない職場。場面は三つあります。互いを見つける。ノートパソコンが家に帰る。家のルーターが、インターネットへの UDP を止める。
+
+ある回で、ノートパソコンはほかの四台にこう届きました。
+
+\begin{tabularx}{\linewidth}{@{}P{21mm}LLLL@{}}\toprule
+\head{ノートパソコン} & \code{server} & \code{desk} & \code{nas} & \code{office} \\\midrule
+カフェで & 直接、UDP、20~ms & 直接、UDP、20~ms & サーバー経由、40~ms & サーバー経由、40~ms \\
+家で & 直接、UDP、20~ms & 直接、UDP、0~ms & 直接、UDP、0~ms & サーバー経由、41~ms \\
+家で、外への UDP なし & 直接、TCP、20~ms & 直接、UDP、0~ms & 直接、UDP、0~ms & サーバー経由、40~ms \\\bottomrule
+\end{tabularx}
+
+その間、だれも何もしていません。移動のあと、ノートパソコンにサーバーから何も届かなかったのは約 1 秒、UDP が止められたあとは約 14 秒でした。
+
+五台を残して自分で試すには、\code{-{}-shell} を付けます。\code{on laptop ping desk} のように使い、\code{exit} で全部消えます。
+
+\begin{care}{docker を使う前に}
+このコンテナは自分のネットワークを作ります。docker では、そのための権限が、あなたのコンピューターの root に近いものになります。podman を普通のユーザーで使えば、あなた自身にできること以上はできません。上のコマンドが podman を指定しているのは、そのためです。
+\end{care}
+
+\chapter{コンピューターをつなぐ}
+この章では Linux のコンピューター二台、\code{server} と \code{laptop} をつなぎます。台数が増えても、同じファイルの行が増えるだけです。
+
+\section{必要なもの}
+\begin{itemize}
+\item \head{インターネットから届く一台}。655 番ポートに、UDP と TCP の両方で届くこと。借りたサーバーでも、家のルーターで転送したポートでもかまいません。
+\item コマンドを打つ場所から\head{各コンピューターへの ssh}。root、またはパスワードなしで \code{sudo} できるユーザーで入ります。
+\item 各コンピューターに \code{ip}、\code{ping}、\code{tar}。ほとんどの Linux にあります。
+\item コマンドを打つ場所に Python 3.9 以降と \code{uv}。\code{uv tool install} の代わりに \code{pipx install} でも動きます。
+\end{itemize}
+
+\section{操作台を入れる}
+\begin{cmd}
+uv tool install mesh-controller
+uv tool install mesh-tinc
+mesh-tinc unpack
+\end{cmd}
+最後の行は、操作台が探す場所にエンジンを置きます。まだ何も動きません。このパッケージは x86\_64 の Linux 用です。ほかの CPU では自分で作ります。方法はリファレンスマニュアルにあります。
+
+\section{ファミリーを書く}
+次のファイルを、自分の名前とアドレスに直して書き、\code{my.family} という名前で保存します。
+\shown{family}
+
+空行の上は、メッシュ全体の設定です。そのままで使えますが、\code{first} だけは、あなたの最初の一台の名前にします。\code{=} の前後の空白は消さないでください。下は、一行が一台です。
+
+\begin{tabularx}{\linewidth}{@{}P{17mm}L@{}}\toprule
+\code{name} & 英字、数字、\code{\_}。あとで変えないこと。変えると別の新しいコンピューターになります \\
+\code{id} & その一台だけの番号で、アドレスになります。2 なら \code{10.213.0.2}。あとで別のコンピューターに使い回さないこと \\
+\code{ssh} & 操作台がログインする方法 \\
+\code{address} & ほかのコンピューターが外から届く場所。\code{-} は「なし」で、自分からほかを呼びます \\
+\code{udp} & \code{on} か \code{auto} は、通るなら UDP。\code{off} は使わない \\\bottomrule
+\end{tabularx}
+
+すでに \code{10.213.…} を使っているネットワークがあれば、\code{ipv4} に別の範囲を選びます。
+
+\section{見てから、実行する}
+最初の二つのコマンドは、何も変えません。
+\begin{cmd}
+mesh-controller check my.family --probe
+mesh-controller plan my.family
+\end{cmd}
+\code{check} は、ファイルが正しいか、全部のコンピューターに届くかを答えます。\code{plan} は、それぞれで何をするかを、およそ次のように示します。
+\shown{plan}
+これでよければ実行し、結果を見ます。
+\begin{cmd}
+mesh-controller deploy my.family
+mesh-controller status my.family
+\end{cmd}
+\shown{status}
+
+秘密鍵は各コンピューターが自分で作り、外へは出ません。\code{deploy} をもう一度実行しても、すべて最新だと確かめるだけで、何も変えません。
+
+\section{使う}
+ノートパソコンで、どこにいても、こう打てます。
+\begin{cmd}
+ping 10.213.0.1
+ssh root@10.213.0.1
+\end{cmd}
+逆の向きも \code{10.213.0.2} で同じです。アドレスを指定できるものなら、ファイル共有も、リモートデスクトップも、自分のウェブページも使えます。
+
+返事がなければ、第 \ref{wrong} 章へ進んでください。
+
+\chapter{毎日の使い方}
+ほとんどの日は、何もすることがありません。メッシュはコンピューターと一緒に起動し、ネットワークが変わってもついて行き、よりよい道を自分で探します。
+
+\section{一台で見る}
+\code{mesh-node} は、このコンピューターのつながり方を見せます。小さなウィンドウの \code{mesh-node} と、同じことをコマンドでする \code{mesh-node-cli} があります。
+\begin{cmd}
+uv tool install mesh-node
+sudo "$(command -v mesh-node-cli)" status
+\end{cmd}
+\shown{node}
+\code{sudo} が要るのは、秘密鍵が設定と同じフォルダーにあるからです。\code{path now} は、今使っている道です。\code{udp6} と \code{udp4} は IPv6 と IPv4 の UDP、\code{tcp6} と \code{tcp4} は TCP、\code{via server} はサーバー経由です。\code{delay} の \code{-} は故障ではなく、測っていないだけです。そのときは \code{ping} を使います。
+
+\begin{tabularx}{\linewidth}{@{}P{41mm}L@{}}\toprule
+\head{\code{mesh-node-cli} のあとに} & \head{すること} \\\midrule
+\code{ping laptop} & 返事があるか、どれだけ速いか。名前を省くと全部 \\
+\code{speed} & 今の行き来の量を一台ごとに。Ctrl-C で終わり \\
+\code{retry} & 切れているつながりを今すぐ試す。動いているものはそのまま \\
+\code{disconnect my}, \code{connect my} & メッシュから離れる（再起動しても離れたまま）、また戻る \\
+\code{history}, \code{diff}, \code{restore} & 変更のたびに前の設定が残る。見る、比べる、戻す \\
+\code{log -{}-export} \textsf{ファイル} & 状態と最近の記録を一つのテキストに。人に相談するとき用。アドレスが入っています \\\bottomrule
+\end{tabularx}
+
+\section{全部を一度に見る}
+操作台のあるコンピューターで、
+\begin{cmd}
+mesh-controller web my.family
+\end{cmd}
+と打ち、ブラウザーで \url{http://127.0.0.1:8790/} を開きます。全部のコンピューターとつながりが、かかる時間と一緒に描かれます。端末では \code{mesh-controller tui my.family} が同じ内容を表で見せます。\code{q} で終わります。見るだけなら、何も変わりません。
+
+\section{一台加える}
+新しい名前と新しい番号の行を足し、前と同じように \code{plan}、\code{deploy} と進みます。ほかのコンピューターは新しい鍵を受け取り、メッシュを一瞬だけ再起動します。
+
+できるだけ早く、\head{アドレスを持つ二台目}を用意してください。一台だけだと、それが止まっている間、直接の道がまだないコンピューターどうしは届かなくなります。
+
+\section{一台外す}
+\label{out}その行を消し、ファミリー全体に deploy します。ほかの全部がその鍵を忘れます。外した一台はつなごうとし続けるので、第 \ref{away} 章のとおり、そこでもメッシュを止めます。
+
+\begin{care}{なくした、盗まれたとき}
+すぐにその行を消し、\head{残りの全部へ} deploy してください。使えなくした鍵の一覧はありません。deploy のとき電源が切れていたコンピューターは古い鍵を覚えていて、入れてしまいます。戻ってきたら、もう一度 deploy します。
+\end{care}
+
+\chapter{うまくいかないとき}
+\label{wrong}次の順に見ます。たいていは最初の二つで分かります。
+\begin{enumerate}
+\item \code{mesh-controller status my.family}：各コンピューターでメッシュが動き、互いに返事をしているか。
+\item \code{mesh-controller snapshot my.family}：全部のコンピューターから見て、合わないところはどこか。最後に見つかったことを文で示すか、\code{no findings} と出します。
+\item そのコンピューターで \code{sudo journalctl -u tfam-my -n 50}：エンジンの最近の記録。
+\end{enumerate}
+
+\begin{tabularx}{\linewidth}{@{}P{35mm}L@{}}\toprule
+\head{見えること} & \head{よくある原因と、直し方} \\\midrule
+\code{collect-failed} & 操作台がログインできない。同じ \code{ssh} を手で試し、そこで \code{sudo -n true} も試す \\
+だれもだれにも届かない & 最初の一台が止まっているか、655 番ポートが閉じている。そこのファイアウォールと業者の設定で、UDP \head{と} TCP の両方を開ける \\
+いつも TCP で、UDP にならない & 途中のネットワークが UDP を止めている。遅くなるだけで動く。アドレスを持つ一台の UDP 655 番を開ける \\
+いつも \code{over server} & どちらのネットワークも直接は入れない。厳しいネットワークどうしなら普通のこと。どちらかにアドレスがあれば直接になる \\
+遅い & \code{mesh-controller tui my.family} で道と時間を見る。サーバー経由なら、サーバーまでと、その先の両方の時間がかかり、サーバー自身の回線の速さも効く \\
+\code{no permission to look} & 前の章のように、先頭に \code{sudo} を付ける \\
+一台だけ入ってこない & 元の tinc が動いている（これとは合わない）か、鍵が変わった。ファミリー全体にもう一度 deploy する \\\bottomrule
+\end{tabularx}
+
+\section{変更がよくなかったとき}
+ファミリーのファイルの変更なら、前の行に戻して deploy します。\code{mesh-node} での変更なら、\code{history} で版の一覧、\code{diff} で中身を見て、\code{restore} で戻します。戻す前に二度たずねます。
+
+質問と不具合の報告は \web{github.com/congzhangzh/mesh-release-kit/issues} へ。だれでも読める場所なので、自分のアドレスは消してから送ってください。
+
+\chapter{安全なことと、そうでないこと}
+\begin{itemize}
+\item \head{途中のだれも、データを読めません。}端から端まで暗号化されています。渡す役のコンピューターにも読めません。分かるのは、だれがだれと、どれだけ話しているかだけです。
+\item \head{秘密鍵は、作られた場所から動きません。}操作台が集めるのは公開してよい半分だけです。
+\item \head{インターネットは元のままです。}ファイアウォールの規則を作らず、インターネットへの道も変えません。
+\end{itemize}
+
+次のことは、あなたが気を付けてください。
+\begin{itemize}
+\item \head{中にいる全員が、全員に届きます。}全部のアドレスで待ち受けるサービスには、あなたの全部のコンピューターから届くようになります。信頼できるコンピューターだけを入れ、パスワードもそのまま使い続けてください。
+\item \head{どのコンピューターも、ほかのコンピューターのインターネット上のアドレスを知っています。}
+\item \head{操作台を守ってください。}そこと ssh の鍵を手にした人は、全部のコンピューターを手にします。ファミリーのファイルにも全部のアドレスがあるので、人に見せないでください。
+\item \head{ウェブページは、そのコンピューターだけのものです。}パスワードをたずねません。別のコンピューターから見るときは、ssh を通します。
+\end{itemize}
+\begin{cmd}
+ssh -L 8790:127.0.0.1:8790 you@control-desk
+\end{cmd}
+
+\begin{care}{頼りにする前に}
+これは一人で作っている趣味のプロジェクトで、サポートの約束はありません。エンジンは tinc 1.1 を変更したもので、その変更の安全性を作者以外が調べたことはありません。いちばんよく試しているのは Linux です。macOS と Windows も参加できますが、まだ実験です。
+\end{care}
+
+\chapter{AI エージェントと使う}
+あなたのために働く AI エージェントも、あなたと同じようにメッシュを使います。どのコンピューターにも普通の \code{ssh} で届き、状態をデータとして読めます。
+\begin{cmd}
+mesh-controller snapshot my.family --json
+mesh-node-cli status --json
+\end{cmd}
+\code{check}、\code{plan}、\code{status}、\code{snapshot} は何も変えないので、自由に使わせてかまいません。\code{deploy} は自分の手に残してください。ファミリーのファイルで変わる行と \code{plan} の出力を出させ、両方を読んでから「はい」と言います。
+
+最初の質問には、これがおすすめです。「私のノートパソコンは、なぜ職場へサーバー経由でしか届かないの？」
+
+\following{元に戻す}
+\label{away}各コンピューターで、root で実行します。
+\shown{remove}
+一行目はメッシュを止め、次の起動でも動かなくします。二行目は設定と鍵を、三行目はプログラムを消します。別のメッシュも使っているなら、三行目は省きます。
+
+コマンドを打っていた場所では、
+\begin{cmd}
+uv tool uninstall mesh-controller mesh-tinc mesh-node
+\end{cmd}
+ファミリーのファイルは残ります。エンジンと公開鍵と記録の入ったフォルダー \code{\textasciitilde/.local/share/mesh-controller} も、自分で消すまで残ります。
+
+\chapter{一ページのまとめ}
+\begin{tabularx}{\linewidth}{@{}P{62mm}L@{}}\toprule
+\multicolumn{2}{@{}l}{\head{操作台で}（どれも後ろに \code{my.family}）} \\\midrule
+\code{mesh-controller check} … \code{-{}-probe} & ファイルは正しいか、全部に届くか \\
+\code{mesh-controller plan} & 何が変わるか \\
+\code{mesh-controller deploy} & 実行する \\
+\code{mesh-controller status} & 動いているか、返事はあるか \\
+\code{mesh-controller snapshot} & 合わないところはどこか \\
+\code{mesh-controller web}, \code{tui} & 全部を見守る \\
+\code{mesh-controller history} … \code{-{}-since 2h} & この二時間の変化（\code{web} か \code{tui} を開いていた間） \\\midrule
+\multicolumn{2}{@{}l}{\head{一台のコンピューターで}（\code{sudo} を付けて）} \\\midrule
+\code{mesh-node-cli status} & この一台はどうつながっているか \\
+\code{mesh-node-cli ping} & だれが返事をするか \\
+\code{mesh-node-cli speed} & 今の速さ \\
+\code{mesh-node-cli retry} & 今すぐもう一度試す \\
+\code{mesh-node-cli history} & 前の設定の一覧 \\\bottomrule
+\end{tabularx}
+
+\vfill
+{\footnotesize\color{grey}\raggedright 詳しいことはリファレンスマニュアル（英語）にあります。\\\web{github.com/congzhangzh/mesh-release-kit/blob/main/mesh-controller/docs/MANUAL.md}\par\smallskip
+このマニュアルは mesh-release-kit のバージョン \version{} のもので、Linux で実際に確かめました。プログラムと同じく、GPL バージョン 2 以降で使えます。ソースはプロジェクトの \code{manual} フォルダーにあります。\par}
+\end{document}
